@@ -1,3 +1,8 @@
+import { CommandEnum } from "../../enums";
+import { INormalizedRequest } from "../normalized-request";
+
 export interface ICommand {
-  execute(request: string): Promise<string>;
+  command: CommandEnum;
+
+  execute(normalizedRequest: INormalizedRequest): Promise<string>;
 }

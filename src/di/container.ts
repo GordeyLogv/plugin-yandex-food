@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { Container } from "inversify";
 
 import { CLI } from "../cli/cli.js";
-import { CommandAgregator } from "../cli/command-agregator.js";
+import { CommandAgregator } from "../adapters";
 import { NormalizedRequestHelper } from "../common/helpers";
 import type { ICommandAgregator, INormalizedRequestHelper } from "../common/interfaces";
 import { TOKENS } from "./tokens.js";

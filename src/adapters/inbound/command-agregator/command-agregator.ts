@@ -1,0 +1,30 @@
+import { injectable, multiInject, optional } from "inversify";
+
+import type {
+  ICommand,
+  ICommandAgregator,
+  INormalizedRequest,
+} from "../../../common/interfaces";
+
+import { TOKENS } from "../../../di/tokens.js";
+
+@injectable()
+export class CommandAgregator implements ICommandAgregator {
+  constructor(
+    @multiInject(TOKENS.Commands)
+    @optional()
+    private readonly commands: ICommand[],
+  ) {}
+
+  async execute(normalizedRequest: INormalizedRequest): Promise<string> {
+    const command = this.commands.find(
+      (item) => item.command === normalizedRequest.command,
+    );
+
+    if (!command) {
+      throw new Error(`Command not registered: ${normalizedRequest.command}`);
+    }
+
+    return command.execute(normalizedRequest);
+  }
+}
