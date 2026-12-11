@@ -15,11 +15,16 @@ export class NormalizedRequestHelper implements INormalizedRequestHelper {
     const { values } = parseArgs({
       args: request,
       options: {
+        data: { type: "string" },
         query: { type: "string" },
         message: { type: "string" },
       },
       strict: true,
     });
+
+    if (!values.data?.trim()) {
+      throw new Error("The --data argument is required");
+    }
 
     if (!values.query?.trim()) {
       throw new Error("The --query argument is required");
@@ -30,8 +35,11 @@ export class NormalizedRequestHelper implements INormalizedRequestHelper {
     }
 
     return {
-      command: mapCommand(values.query),
-      message: values.message,
+      dataDir: { DirPath: values.data },
+      request: {
+        command: mapCommand(values.query),
+        message: values.message,
+      },
     };
   }
 }

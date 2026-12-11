@@ -2,7 +2,7 @@ import { inject, injectable } from "inversify";
 
 import type {
   ICommand,
-  INormalizedRequest,
+  INormalizedCommand,
   IYandexFoodAuthTool,
 } from "../../../../common/interfaces";
 
@@ -19,7 +19,7 @@ export class SearchCommand implements ICommand {
     private readonly authTool: IYandexFoodAuthTool,
   ) {}
 
-  async execute(_normalizedRequest: INormalizedRequest): Promise<string> {
+  async execute(_normalizedRequest: INormalizedCommand): Promise<string> {
     const authState = await this.authTool.execute();
 
     return `Получено состояние сессии Яндекс ID (записей cookie — ${authState.cookies.length}).`;

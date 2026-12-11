@@ -16,6 +16,6 @@ export class Plugin {
 
   public async run(args: string[]): Promise<void> {
     const request = this.normalizedRequestHelper.execute(args);
-    await this.cli.run(request);
+    await this.cli.run(request.request);
   }
 }

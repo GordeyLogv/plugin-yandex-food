@@ -1,6 +1,6 @@
 import { inject, injectable } from "inversify";
 
-import type { ICommandAgregator, INormalizedRequest } from "../common/interfaces";
+import type { ICommandAgregator, INormalizedCommand } from "../common/interfaces";
 
 import { TOKENS } from "../di/tokens.js";
 
@@ -11,7 +11,7 @@ export class CLI {
     private readonly commandAgregator: ICommandAgregator,
   ) {}
 
-  public async run(request: INormalizedRequest): Promise<void> {
+  public async run(request: INormalizedCommand): Promise<void> {
     const result = await this.commandAgregator.execute(request);
 
     process.stdout.write(JSON.stringify(result) + "\n");
