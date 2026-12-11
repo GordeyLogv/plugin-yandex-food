@@ -78,6 +78,6 @@ export class YandexFoodAuthTool implements IYandexFoodAuthTool {
       }
     }
 
-    return page.context().storageState({ indexedDB: true });
+    return page.context().storageState();
   }
 }

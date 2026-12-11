@@ -6,6 +6,7 @@ import type {
   ICommandAgregator,
   ICreateStorageTool,
   IDatabaseTool,
+  IMigrationTool,
   INormalizedRequestHelper,
   IYandexFoodAuthTool,
 } from "../common/interfaces";
@@ -18,7 +19,7 @@ import { CommandAgregator, SearchCommand } from "../adapters";
 
 import { NormalizedRequestHelper } from "../common/helpers";
 
-import { CreateStorageTool, DatabaseTool } from "../common/tools/core/storage";
+import { CreateStorageTool, DatabaseTool, MigrationTool } from "../common/tools/core/storage";
 import { YandexFoodAuthTool } from "../common/tools/sources/yandex_food/auth";
 
 import { Plugin } from "../plugin.js";
@@ -32,6 +33,7 @@ container.bind<CLI>(TOKENS.CLI).to(CLI);
 container.bind<Storage>(TOKENS.Storage).to(Storage).inSingletonScope();
 container.bind<ICreateStorageTool>(TOKENS.CreateStorageTool).to(CreateStorageTool);
 container.bind<IDatabaseTool>(TOKENS.DatabaseTool).to(DatabaseTool);
+container.bind<IMigrationTool>(TOKENS.MigrationTool).to(MigrationTool);
 container.bind<ICommandAgregator>(TOKENS.CommandAgregator).to(CommandAgregator);
 container
   .bind<INormalizedRequestHelper>(TOKENS.NormalizedRequestHelper)
