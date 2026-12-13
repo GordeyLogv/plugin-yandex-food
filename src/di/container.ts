@@ -15,13 +15,14 @@ import type {
   ISessionRepository,
   ISessionService,
   IYandexFoodAuthAdapter,
+  IYandexFoodSessionValidationAdapter,
 } from "../common/interfaces";
 
 import { CLI } from "../cli/cli.js";
 
 import { Storage } from "../storage";
 
-import { BrowserAdapter, CommandAgregator, SearchCommand, SessionRepository, SessionService, YandexFoodAuthAdapter } from "../adapters";
+import { BrowserAdapter, CommandAgregator, SearchCommand, SessionRepository, SessionService, YandexFoodAuthAdapter, YandexFoodSessionValidationAdapter } from "../adapters";
 
 import { NormalizedRequestHelper } from "../common/helpers";
 
@@ -59,4 +60,7 @@ container
 container
   .bind<IBrowserAdapter>(TOKENS.BrowserAdapter)
   .to(BrowserAdapter);
+container
+  .bind<IYandexFoodSessionValidationAdapter>(TOKENS.YandexFoodSessionValidationAdapter)
+  .to(YandexFoodSessionValidationAdapter);
 container.bind<ICommand>(TOKENS.Commands).to(SearchCommand);

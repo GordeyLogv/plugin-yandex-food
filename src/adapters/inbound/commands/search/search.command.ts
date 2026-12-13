@@ -20,7 +20,7 @@ export class SearchCommand implements ICommand {
   ) {}
 
   async execute(_normalizedRequest: INormalizedCommand): Promise<string> {
-    const authState = await this.sessionService.authenticate(SessionProvider.YandexFood);
+    const authState = await this.sessionService.ensureAuthenticated(SessionProvider.YandexFood);
 
     return `Получено состояние сессии Яндекс ID (записей cookie — ${authState.cookies.length}).`;
   }

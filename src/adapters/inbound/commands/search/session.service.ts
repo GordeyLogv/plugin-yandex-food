@@ -7,9 +7,10 @@ import type {
   ISessionService,
   IYandexFoodAuthAdapter,
   IYandexFoodAuthState,
+  IYandexFoodSessionValidationAdapter,
 } from "../../../../common/interfaces";
 
-import type { SessionProvider } from "../../../../common/enums";
+import { SessionProvider, SessionValidationStatus } from "../../../../common/enums";
 
 import { TOKENS } from "../../../../di/tokens.js";
 
@@ -20,6 +21,8 @@ export class SessionService implements ISessionService {
     @inject(TOKENS.SessionRepository) private readonly sessionRepository: ISessionRepository,
     @inject(TOKENS.BrowserAdapter) private readonly browserAdapter: IBrowserAdapter,
     @inject(TOKENS.YandexFoodAuthAdapter) private readonly authAdapter: IYandexFoodAuthAdapter,
+    @inject(TOKENS.YandexFoodSessionValidationAdapter)
+    private readonly sessionValidationAdapter: IYandexFoodSessionValidationAdapter,
   ) {}
 
   public async authenticate(provider: SessionProvider): Promise<IYandexFoodAuthState> {
@@ -28,6 +31,22 @@ export class SessionService implements ISessionService {
     await this.save(provider, state);
 
     return state;
+  }
+
+  public async ensureAuthenticated(provider: SessionProvider): Promise<IYandexFoodAuthState> {
+    const state = await this.getState(provider);
+
+    if (state !== null) {
+      const { browser, page } = await this.browserAdapter.execute();
+      const status = await this.sessionValidationAdapter.execute(browser, page, state);
+      await this.sessionRepository.markChecked(provider, status);
+
+      if (status === SessionValidationStatus.Active) {
+        return state;
+      }
+    }
+
+    return this.authenticate(provider);
   }
 
   public async save(provider: SessionProvider, state: IYandexFoodAuthState): Promise<void> {

@@ -10,6 +10,7 @@ export const TOKENS = {
   NormalizedRequestHelper: Symbol.for('NormalizedRequestHelper'),
   BrowserAdapter: Symbol.for('BrowserAdapter'),
   YandexFoodAuthAdapter: Symbol.for('YandexFoodAuthAdapter'),
+  YandexFoodSessionValidationAdapter: Symbol.for('YandexFoodSessionValidationAdapter'),
   CipherTool: Symbol.for('CipherTool'),
   Database: Symbol.for('Database'),
   SessionRepository: Symbol.for('SessionRepository'),

@@ -49,6 +49,20 @@ export class SessionRepository implements ISessionRepository {
     }
   }
 
+  public async markChecked(provider: SessionProvider, status: SessionStatus): Promise<void> {
+    const now = new Date().toISOString();
+    const result = this.database
+      .prepare(
+        `UPDATE auth_sessions
+         SET status = ?, last_checked_at = ?
+         WHERE provider = ?;`,
+      )
+      .run(status, now, provider);
+    if (Number(result.changes) === 0) {
+      throw new Error(`Сессия для провайдера "${provider}" не найдена: отмечать нечего.`);
+    }
+  }
+
   public async get(provider: SessionProvider): Promise<ISessionRecord | null> {
     const row = this.database
       .prepare(
