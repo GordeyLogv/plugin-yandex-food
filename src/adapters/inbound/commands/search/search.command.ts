@@ -3,6 +3,7 @@ import { inject, injectable } from "inversify";
 import type {
   ICommand,
   INormalizedCommand,
+  ISessionService,
   IYandexFoodAuthTool,
 } from "../../../../common/interfaces";
 
@@ -17,6 +18,8 @@ export class SearchCommand implements ICommand {
   constructor(
     @inject(TOKENS.YandexFoodAuthTool)
     private readonly authTool: IYandexFoodAuthTool,
+    @inject(TOKENS.SessionService)
+    private readonly sessionService: ISessionService,
   ) {}
 
   async execute(_normalizedRequest: INormalizedCommand): Promise<string> {

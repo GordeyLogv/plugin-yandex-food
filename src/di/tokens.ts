@@ -9,4 +9,8 @@ export const TOKENS = {
   Commands: Symbol.for('Commands'),
   NormalizedRequestHelper: Symbol.for('NormalizedRequestHelper'),
   YandexFoodAuthTool: Symbol.for('YandexFoodAuthTool'),
+  CipherTool: Symbol.for('CipherTool'),
+  Database: Symbol.for('Database'),
+  SessionRepository: Symbol.for('SessionRepository'),
+  SessionService: Symbol.for('SessionService'),
 } as const;
