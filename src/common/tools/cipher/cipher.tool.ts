@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from "node:
 
 import { injectable } from "inversify";
 
-import type { ICipherTool } from "../../../interfaces";
+import type { ICipherTool } from "../../interfaces";
 
 const ALGORITHM = "aes-256-gcm";
 const SALT_LENGTH = 16;

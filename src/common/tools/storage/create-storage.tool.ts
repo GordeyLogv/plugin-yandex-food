@@ -7,7 +7,7 @@ import type {
   ICreateStorageTool,
   INormalizedDataDir,
   IStoragePaths,
-} from "../../../interfaces";
+} from "../../interfaces";
 
 @injectable()
 export class CreateStorageTool implements ICreateStorageTool {

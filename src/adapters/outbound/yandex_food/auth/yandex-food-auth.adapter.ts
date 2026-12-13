@@ -5,11 +5,11 @@ import { chromium, errors, type Browser, type Page } from "playwright";
 
 import type {
   IYandexFoodAuthState,
-  IYandexFoodAuthTool,
-} from "../../../../interfaces";
+  IYandexFoodAuthAdapter,
+} from "../../../../common/interfaces";
 
 @injectable()
-export class YandexFoodAuthTool implements IYandexFoodAuthTool {
+export class YandexFoodAuthAdapter implements IYandexFoodAuthAdapter {
   async execute(): Promise<IYandexFoodAuthState> {
     const { browser, page } = await this.openSignInPage();
 

@@ -4,7 +4,7 @@ import type { DatabaseSync } from "node:sqlite";
 
 import { injectable } from "inversify";
 
-import type { IMigrationTool } from "../../../interfaces";
+import type { IMigrationTool } from "../../interfaces";
 
 @injectable()
 export class MigrationTool implements IMigrationTool {

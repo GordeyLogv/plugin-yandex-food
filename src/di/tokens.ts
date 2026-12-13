@@ -8,7 +8,7 @@ export const TOKENS = {
   CommandAgregator: Symbol.for('CommandAgregator'),
   Commands: Symbol.for('Commands'),
   NormalizedRequestHelper: Symbol.for('NormalizedRequestHelper'),
-  YandexFoodAuthTool: Symbol.for('YandexFoodAuthTool'),
+  YandexFoodAuthAdapter: Symbol.for('YandexFoodAuthAdapter'),
   CipherTool: Symbol.for('CipherTool'),
   Database: Symbol.for('Database'),
   SessionRepository: Symbol.for('SessionRepository'),

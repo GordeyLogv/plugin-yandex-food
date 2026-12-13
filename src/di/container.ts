@@ -13,21 +13,20 @@ import type {
   INormalizedRequestHelper,
   ISessionRepository,
   ISessionService,
-  IYandexFoodAuthTool,
+  IYandexFoodAuthAdapter,
 } from "../common/interfaces";
 
 import { CLI } from "../cli/cli.js";
 
 import { Storage } from "../storage";
 
-import { CommandAgregator, SearchCommand, SessionRepository, SessionService } from "../adapters";
+import { CommandAgregator, SearchCommand, SessionRepository, SessionService, YandexFoodAuthAdapter } from "../adapters";
 
 import { NormalizedRequestHelper } from "../common/helpers";
 
 
-import { CipherTool } from "../common/tools/core/cipher";
-import { CreateStorageTool, DatabaseTool, MigrationTool } from "../common/tools/core/storage";
-import { YandexFoodAuthTool } from "../common/tools/sources/yandex_food/auth";
+import { CipherTool } from "../common/tools/cipher";
+import { CreateStorageTool, DatabaseTool, MigrationTool } from "../common/tools/storage";
 
 import { Plugin } from "../plugin.js";
 
@@ -54,6 +53,6 @@ container
   .bind<INormalizedRequestHelper>(TOKENS.NormalizedRequestHelper)
   .to(NormalizedRequestHelper);
 container
-  .bind<IYandexFoodAuthTool>(TOKENS.YandexFoodAuthTool)
-  .to(YandexFoodAuthTool);
+  .bind<IYandexFoodAuthAdapter>(TOKENS.YandexFoodAuthAdapter)
+  .to(YandexFoodAuthAdapter);
 container.bind<ICommand>(TOKENS.Commands).to(SearchCommand);
