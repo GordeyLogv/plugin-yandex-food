@@ -19,7 +19,13 @@ export class Plugin {
 
   public async run(args: string[]): Promise<void> {
     const { dataDir, request } = this.normalizedRequestHelper.execute(args);
-    await this.storage.execute(dataDir);
-    await this.cli.run(request);
+
+    await this.storage.initialize(dataDir);
+
+    try {
+      await this.cli.run(request);
+    } finally {
+      this.storage.close();
+    }
   }
 }

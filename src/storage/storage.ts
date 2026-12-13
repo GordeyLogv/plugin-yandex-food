@@ -1,17 +1,20 @@
 import { inject, injectable } from "inversify";
+import type { DatabaseSync } from "node:sqlite";
 
 import type {
   ICreateStorageTool,
+  IDatabase,
   IDatabaseTool,
   IMigrationTool,
   INormalizedDataDir,
-  IStoragePaths,
 } from "../common/interfaces";
 
 import { TOKENS } from "../di/tokens.js";
 
 @injectable()
 export class Storage {
+  private database: DatabaseSync | null = null;
+
   constructor(
     @inject(TOKENS.CreateStorageTool)
     private readonly createStorageTool: ICreateStorageTool,
@@ -21,15 +24,38 @@ export class Storage {
     private readonly migrationTool: IMigrationTool,
   ) {}
 
-  public async execute(dataDir: INormalizedDataDir): Promise<IStoragePaths> {
+  public async initialize(dataDir: INormalizedDataDir): Promise<void> {
+    if (this.database !== null) {
+      throw new Error("Storage is already initialized");
+    }
+
     const storage = await this.createStorageTool.execute(dataDir);
     const database = this.databaseTool.open(storage.database);
 
     try {
       await this.migrationTool.execute(database);
-      return storage;
-    } finally {
+    } catch (error) {
       database.close();
+      throw error;
     }
+
+    this.database = database;
+  }
+
+  public getDatabase(): IDatabase {
+    if (this.database === null) {
+      throw new Error("Database is not initialized or already closed");
+    }
+
+    return this.database;
+  }
+
+  public close(): void {
+    if (this.database === null) {
+      return;
+    }
+
+    this.database.close();
+    this.database = null;
   }
 }
