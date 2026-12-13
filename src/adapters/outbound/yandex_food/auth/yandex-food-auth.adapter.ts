@@ -1,7 +1,7 @@
 import { setTimeout } from "node:timers/promises";
 
 import { injectable } from "inversify";
-import { chromium, errors, type Browser, type Page } from "playwright";
+import { errors, type Browser, type Page } from "playwright";
 
 import type {
   IYandexFoodAuthState,
@@ -10,10 +10,9 @@ import type {
 
 @injectable()
 export class YandexFoodAuthAdapter implements IYandexFoodAuthAdapter {
-  async execute(): Promise<IYandexFoodAuthState> {
-    const { browser, page } = await this.openSignInPage();
-
+  async execute(browser: Browser, page: Page): Promise<IYandexFoodAuthState> {
     try {
+      await this.openSignInPage(page);
       await this.waitForSignIn(page);
       return await this.captureSessionState(page);
     } finally {
@@ -21,25 +20,11 @@ export class YandexFoodAuthAdapter implements IYandexFoodAuthAdapter {
     }
   }
 
-  private async openSignInPage(): Promise<{ browser: Browser; page: Page }> {
-    const browser = await chromium.launch({
-      executablePath: "/usr/bin/google-chrome",
-      headless: false,
+  private async openSignInPage(page: Page): Promise<void> {
+    await page.goto("https://passport.yandex.ru/auth", {
+      waitUntil: "domcontentloaded",
+      timeout: 60_000,
     });
-
-    try {
-      const context = await browser.newContext({ locale: "ru-RU" });
-      const page = await context.newPage();
-      await page.goto("https://passport.yandex.ru/auth", {
-        waitUntil: "domcontentloaded",
-        timeout: 60_000,
-      });
-
-      return { browser, page };
-    } catch (error) {
-      await browser.close().catch(() => undefined);
-      throw error;
-    }
   }
 
   private async waitForSignIn(page: Page): Promise<void> {

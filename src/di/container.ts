@@ -3,6 +3,7 @@ import type { StatementSync } from "node:sqlite";
 import { Container } from "inversify";
 
 import type {
+  IBrowserAdapter,
   ICipherTool,
   ICommand,
   ICommandAgregator,
@@ -20,7 +21,7 @@ import { CLI } from "../cli/cli.js";
 
 import { Storage } from "../storage";
 
-import { CommandAgregator, SearchCommand, SessionRepository, SessionService, YandexFoodAuthAdapter } from "../adapters";
+import { BrowserAdapter, CommandAgregator, SearchCommand, SessionRepository, SessionService, YandexFoodAuthAdapter } from "../adapters";
 
 import { NormalizedRequestHelper } from "../common/helpers";
 
@@ -55,4 +56,7 @@ container
 container
   .bind<IYandexFoodAuthAdapter>(TOKENS.YandexFoodAuthAdapter)
   .to(YandexFoodAuthAdapter);
+container
+  .bind<IBrowserAdapter>(TOKENS.BrowserAdapter)
+  .to(BrowserAdapter);
 container.bind<ICommand>(TOKENS.Commands).to(SearchCommand);

@@ -1,5 +1,7 @@
+import type { Browser, Page } from "playwright";
+
 import type { IYandexFoodAuthState } from "./yandex-food-auth-state.interface.js";
 
 export interface IYandexFoodAuthAdapter {
-  execute(): Promise<IYandexFoodAuthState>;
+  execute(browser: Browser, page: Page): Promise<IYandexFoodAuthState>;
 }

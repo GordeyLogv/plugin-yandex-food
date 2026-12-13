@@ -1,6 +1,7 @@
 import { inject, injectable } from "inversify";
 
 import type {
+  IBrowserAdapter,
   ICipherTool,
   ISessionRepository,
   ISessionService,
@@ -17,11 +18,13 @@ export class SessionService implements ISessionService {
   constructor(
     @inject(TOKENS.CipherTool) private readonly cipherTool: ICipherTool,
     @inject(TOKENS.SessionRepository) private readonly sessionRepository: ISessionRepository,
+    @inject(TOKENS.BrowserAdapter) private readonly browserAdapter: IBrowserAdapter,
     @inject(TOKENS.YandexFoodAuthAdapter) private readonly authAdapter: IYandexFoodAuthAdapter,
   ) {}
 
   public async authenticate(provider: SessionProvider): Promise<IYandexFoodAuthState> {
-    const state = await this.authAdapter.execute();
+    const { browser, page } = await this.browserAdapter.execute();
+    const state = await this.authAdapter.execute(browser, page);
     await this.save(provider, state);
 
     return state;
