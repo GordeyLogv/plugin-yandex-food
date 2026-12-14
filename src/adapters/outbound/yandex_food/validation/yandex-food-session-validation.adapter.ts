@@ -1,10 +1,7 @@
 import { injectable } from "inversify";
-import type { Browser, Page } from "playwright";
+import type { Page } from "playwright";
 
-import type {
-  IYandexFoodAuthState,
-  IYandexFoodSessionValidationAdapter,
-} from "../../../../common/interfaces";
+import type { IYandexFoodSessionValidationAdapter } from "../../../../common/interfaces";
 
 import { SessionValidationStatus } from "../../../../common/enums";
 
@@ -14,24 +11,8 @@ const SESSION_CHECK_URL = "https://eda.yandex.ru/api/v3/user/addresses";
 
 @injectable()
 export class YandexFoodSessionValidationAdapter implements IYandexFoodSessionValidationAdapter {
-  async execute(
-    browser: Browser,
-    page: Page,
-    state: IYandexFoodAuthState,
-  ): Promise<SessionValidationStatus> {
-    try {
-      await this.applySessionState(page, state);
-      return await this.requestSessionResource(page);
-    } finally {
-      await browser.close();
-    }
-  }
-
-  private async applySessionState(
-    page: Page,
-    state: IYandexFoodAuthState,
-  ): Promise<void> {
-    await page.context().addCookies(state.cookies);
+  async execute(page: Page): Promise<SessionValidationStatus> {
+    return this.requestSessionResource(page);
   }
 
   private async requestSessionResource(

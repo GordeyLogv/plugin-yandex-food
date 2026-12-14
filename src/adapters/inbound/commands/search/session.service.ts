@@ -2,6 +2,8 @@ import { inject, injectable } from "inversify";
 
 import type {
   IBrowserAdapter,
+  IBrowserCloseAdapter,
+  IBrowserCookiesAdapter,
   ICipherTool,
   ISessionRepository,
   ISessionService,
@@ -10,7 +12,10 @@ import type {
   IYandexFoodSessionValidationAdapter,
 } from "../../../../common/interfaces";
 
-import { SessionProvider, SessionValidationStatus } from "../../../../common/enums";
+import {
+  SessionProvider,
+  SessionValidationStatus,
+} from "../../../../common/enums";
 
 import { TOKENS } from "../../../../di/tokens.js";
 
@@ -18,38 +23,69 @@ import { TOKENS } from "../../../../di/tokens.js";
 export class SessionService implements ISessionService {
   constructor(
     @inject(TOKENS.CipherTool) private readonly cipherTool: ICipherTool,
-    @inject(TOKENS.SessionRepository) private readonly sessionRepository: ISessionRepository,
-    @inject(TOKENS.BrowserAdapter) private readonly browserAdapter: IBrowserAdapter,
-    @inject(TOKENS.YandexFoodAuthAdapter) private readonly authAdapter: IYandexFoodAuthAdapter,
+    @inject(TOKENS.SessionRepository)
+    private readonly sessionRepository: ISessionRepository,
+    @inject(TOKENS.BrowserAdapter)
+    private readonly browserAdapter: IBrowserAdapter,
+    @inject(TOKENS.BrowserCookiesAdapter)
+    private readonly browserCookiesAdapter: IBrowserCookiesAdapter,
+    @inject(TOKENS.BrowserCloseAdapter)
+    private readonly browserCloseAdapter: IBrowserCloseAdapter,
+    @inject(TOKENS.YandexFoodAuthAdapter)
+    private readonly authAdapter: IYandexFoodAuthAdapter,
     @inject(TOKENS.YandexFoodSessionValidationAdapter)
     private readonly sessionValidationAdapter: IYandexFoodSessionValidationAdapter,
   ) {}
 
-  public async authenticate(provider: SessionProvider): Promise<IYandexFoodAuthState> {
+  public async authenticate(
+    provider: SessionProvider,
+  ): Promise<IYandexFoodAuthState> {
     const { browser, page } = await this.browserAdapter.execute();
-    const state = await this.authAdapter.execute(browser, page);
-    await this.save(provider, state);
 
-    return state;
+    try {
+      const state = await this.authAdapter.execute(page);
+      await this.save(provider, state);
+
+      return state;
+    } finally {
+      await this.browserCloseAdapter.execute(browser);
+    }
   }
 
-  public async ensureAuthenticated(provider: SessionProvider): Promise<IYandexFoodAuthState> {
+  public async ensureAuthenticated(
+    provider: SessionProvider,
+  ): Promise<IYandexFoodAuthState> {
     const state = await this.getState(provider);
 
     if (state !== null) {
       const { browser, page } = await this.browserAdapter.execute();
-      const status = await this.sessionValidationAdapter.execute(browser, page, state);
-      await this.sessionRepository.markChecked(provider, status);
 
-      if (status === SessionValidationStatus.Active) {
-        return state;
+      try {
+        const { page: authorizedPage } =
+          await this.browserCookiesAdapter.execute(
+            browser,
+            page,
+            state.cookies,
+          );
+        const status =
+          await this.sessionValidationAdapter.execute(authorizedPage);
+        await this.sessionRepository.markChecked(provider, status);
+
+        if (status === SessionValidationStatus.Active) {
+          return state;
+        }
+      } finally {
+        await this.browserCloseAdapter.execute(browser);
       }
     }
 
     return this.authenticate(provider);
   }
 
-  public async save(provider: SessionProvider, state: IYandexFoodAuthState): Promise<void> {
+  public async save(
+    provider: SessionProvider,
+    state: IYandexFoodAuthState,
+  ): Promise<void> {
     const stateEncrypted = await this.cipherTool.encrypt(JSON.stringify(state));
     const record = await this.sessionRepository.get(provider);
     await (record === null
@@ -57,10 +93,14 @@ export class SessionService implements ISessionService {
       : this.sessionRepository.update(provider, stateEncrypted));
   }
 
-  public async getState(provider: SessionProvider): Promise<IYandexFoodAuthState | null> {
+  public async getState(
+    provider: SessionProvider,
+  ): Promise<IYandexFoodAuthState | null> {
     const record = await this.sessionRepository.get(provider);
     return record === null
       ? null
-      : (JSON.parse(await this.cipherTool.decrypt(record.stateEncrypted)) as IYandexFoodAuthState);
+      : (JSON.parse(
+          await this.cipherTool.decrypt(record.stateEncrypted),
+        ) as IYandexFoodAuthState);
   }
 }

@@ -1,7 +1,7 @@
 import { setTimeout } from "node:timers/promises";
 
 import { injectable } from "inversify";
-import { errors, type Browser, type Page } from "playwright";
+import { errors, type Page } from "playwright";
 
 import type {
   IYandexFoodAuthState,
@@ -10,14 +10,11 @@ import type {
 
 @injectable()
 export class YandexFoodAuthAdapter implements IYandexFoodAuthAdapter {
-  async execute(browser: Browser, page: Page): Promise<IYandexFoodAuthState> {
-    try {
-      await this.openSignInPage(page);
-      await this.waitForSignIn(page);
-      return await this.captureSessionState(page);
-    } finally {
-      await browser.close();
-    }
+  async execute(page: Page): Promise<IYandexFoodAuthState> {
+    await this.openSignInPage(page);
+    await this.waitForSignIn(page);
+
+    return this.captureSessionState(page);
   }
 
   private async openSignInPage(page: Page): Promise<void> {

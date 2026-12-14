@@ -4,6 +4,8 @@ import { Container } from "inversify";
 
 import type {
   IBrowserAdapter,
+  IBrowserCloseAdapter,
+  IBrowserCookiesAdapter,
   ICipherTool,
   ICommand,
   ICommandAgregator,
@@ -22,7 +24,7 @@ import { CLI } from "../cli/cli.js";
 
 import { Storage } from "../storage";
 
-import { BrowserAdapter, CommandAgregator, SearchCommand, SessionRepository, SessionService, YandexFoodAuthAdapter, YandexFoodSessionValidationAdapter } from "../adapters";
+import { BrowserAdapter, BrowserCloseAdapter, BrowserCookiesAdapter, CommandAgregator, SearchCommand, SessionRepository, SessionService, YandexFoodAuthAdapter, YandexFoodSessionValidationAdapter } from "../adapters";
 
 import { NormalizedRequestHelper } from "../common/helpers";
 
@@ -58,8 +60,14 @@ container
   .bind<IYandexFoodAuthAdapter>(TOKENS.YandexFoodAuthAdapter)
   .to(YandexFoodAuthAdapter);
 container
+  .bind<IBrowserCookiesAdapter>(TOKENS.BrowserCookiesAdapter)
+  .to(BrowserCookiesAdapter);
+container
   .bind<IBrowserAdapter>(TOKENS.BrowserAdapter)
   .to(BrowserAdapter);
+container
+  .bind<IBrowserCloseAdapter>(TOKENS.BrowserCloseAdapter)
+  .to(BrowserCloseAdapter);
 container
   .bind<IYandexFoodSessionValidationAdapter>(TOKENS.YandexFoodSessionValidationAdapter)
   .to(YandexFoodSessionValidationAdapter);
