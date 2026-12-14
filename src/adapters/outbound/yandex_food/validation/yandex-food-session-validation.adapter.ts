@@ -8,13 +8,17 @@ import type {
 
 import { SessionValidationStatus } from "../../../../common/enums";
 
-// Точный адрес запроса корзины определяется экспериментально:
-// открыть Яндекс Еду в браузере, DevTools → Network, найти запрос корзины.
-const SESSION_CHECK_URL = "https://eda.yandex.ru/api/v2/cart";
+// Проверка сессии: 200 — активна, 401 — гость или истёкшая сессия.
+// Маршрут и условия: .agents/docs/network/auth.md
+const SESSION_CHECK_URL = "https://eda.yandex.ru/api/v3/user/addresses";
 
 @injectable()
 export class YandexFoodSessionValidationAdapter implements IYandexFoodSessionValidationAdapter {
-  async execute(browser: Browser, page: Page, state: IYandexFoodAuthState): Promise<SessionValidationStatus> {
+  async execute(
+    browser: Browser,
+    page: Page,
+    state: IYandexFoodAuthState,
+  ): Promise<SessionValidationStatus> {
     try {
       await this.applySessionState(page, state);
       return await this.requestSessionResource(page);
@@ -23,13 +27,20 @@ export class YandexFoodSessionValidationAdapter implements IYandexFoodSessionVal
     }
   }
 
-  private async applySessionState(page: Page, state: IYandexFoodAuthState): Promise<void> {
+  private async applySessionState(
+    page: Page,
+    state: IYandexFoodAuthState,
+  ): Promise<void> {
     await page.context().addCookies(state.cookies);
   }
 
-  private async requestSessionResource(page: Page): Promise<SessionValidationStatus> {
+  private async requestSessionResource(
+    page: Page,
+  ): Promise<SessionValidationStatus> {
     try {
-      const response = await page.request.get(SESSION_CHECK_URL, { failOnStatusCode: false });
+      const response = await page.request.get(SESSION_CHECK_URL, {
+        failOnStatusCode: false,
+      });
       const status = response.status();
 
       return status >= 200 && status < 300
