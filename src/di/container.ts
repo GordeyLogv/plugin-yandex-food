@@ -24,7 +24,7 @@ import { CLI } from "../cli/cli.js";
 
 import { Storage } from "../storage";
 
-import { BrowserAdapter, BrowserCloseAdapter, BrowserCookiesAdapter, CommandAgregator, SearchCommand, SessionRepository, SessionService, YandexFoodAuthAdapter, YandexFoodSessionValidationAdapter } from "../adapters";
+import { BrowserCloseAdapter, BrowserCookiesAdapter, BrowserHeadlessAdapter, BrowserVisibleAdapter, CommandAgregator, SearchCommand, SessionRepository, SessionService, YandexFoodAuthAdapter, YandexFoodSessionValidationAdapter } from "../adapters";
 
 import { NormalizedRequestHelper } from "../common/helpers";
 
@@ -63,8 +63,11 @@ container
   .bind<IBrowserCookiesAdapter>(TOKENS.BrowserCookiesAdapter)
   .to(BrowserCookiesAdapter);
 container
-  .bind<IBrowserAdapter>(TOKENS.BrowserAdapter)
-  .to(BrowserAdapter);
+  .bind<IBrowserAdapter>(TOKENS.BrowserVisibleAdapter)
+  .to(BrowserVisibleAdapter);
+container
+  .bind<IBrowserAdapter>(TOKENS.BrowserHeadlessAdapter)
+  .to(BrowserHeadlessAdapter);
 container
   .bind<IBrowserCloseAdapter>(TOKENS.BrowserCloseAdapter)
   .to(BrowserCloseAdapter);

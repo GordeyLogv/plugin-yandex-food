@@ -9,7 +9,7 @@ import type { IMigrationTool } from "../../interfaces";
 @injectable()
 export class MigrationTool implements IMigrationTool {
   public async execute(database: DatabaseSync): Promise<void> {
-    const migrationsDir = resolve(__dirname, "../../../../../migrations");
+    const migrationsDir = resolve(__dirname, "../../../../migrations");
     const names = (await readdir(migrationsDir))
       .filter((name) => /^\d{3}_.+\.sql$/.test(name))
       .sort();

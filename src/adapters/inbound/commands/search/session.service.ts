@@ -25,8 +25,10 @@ export class SessionService implements ISessionService {
     @inject(TOKENS.CipherTool) private readonly cipherTool: ICipherTool,
     @inject(TOKENS.SessionRepository)
     private readonly sessionRepository: ISessionRepository,
-    @inject(TOKENS.BrowserAdapter)
-    private readonly browserAdapter: IBrowserAdapter,
+    @inject(TOKENS.BrowserVisibleAdapter)
+    private readonly browserVisibleAdapter: IBrowserAdapter,
+    @inject(TOKENS.BrowserHeadlessAdapter)
+    private readonly browserHeadlessAdapter: IBrowserAdapter,
     @inject(TOKENS.BrowserCookiesAdapter)
     private readonly browserCookiesAdapter: IBrowserCookiesAdapter,
     @inject(TOKENS.BrowserCloseAdapter)
@@ -40,7 +42,7 @@ export class SessionService implements ISessionService {
   public async authenticate(
     provider: SessionProvider,
   ): Promise<IYandexFoodAuthState> {
-    const { browser, page } = await this.browserAdapter.execute();
+    const { browser, page } = await this.browserVisibleAdapter.execute();
 
     try {
       const state = await this.authAdapter.execute(page);
@@ -58,7 +60,7 @@ export class SessionService implements ISessionService {
     const state = await this.getState(provider);
 
     if (state !== null) {
-      const { browser, page } = await this.browserAdapter.execute();
+      const { browser, page } = await this.browserHeadlessAdapter.execute();
 
       try {
         const { page: authorizedPage } =
