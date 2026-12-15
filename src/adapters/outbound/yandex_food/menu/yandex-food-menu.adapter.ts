@@ -9,7 +9,7 @@ import type {
   IYandexFoodNutrients,
 } from "../../../../common/interfaces";
 
-import { createDeviceId } from "../../../../common/helpers";
+import { createDeviceId, parseWeightGrams } from "../../../../common/helpers";
 
 import { TOKENS } from "../../../../di/tokens.js";
 
@@ -38,6 +38,7 @@ interface IMenuItemResponse {
 }
 
 interface IMenuCategoryResponse {
+  name?: string;
   items?: IMenuItemResponse[];
 }
 
@@ -106,12 +107,17 @@ export class YandexFoodMenuAdapter implements IYandexFoodMenuAdapter {
 
     return (
       payload.payload?.categories?.flatMap((category) =>
-        category.items?.map((item) => this.mapItem(item)) ?? [],
+        category.items?.map((item) =>
+          this.mapItem(item, category.name),
+        ) ?? [],
       ) ?? []
     );
   }
 
-  private mapItem(item: IMenuItemResponse): IYandexFoodMenuNutritionItem {
+  private mapItem(
+    item: IMenuItemResponse,
+    categoryName?: string,
+  ): IYandexFoodMenuNutritionItem {
     const sourceDescription =
       item.nutrients_detailed?.description?.value ?? null;
 
@@ -121,19 +127,19 @@ export class YandexFoodMenuAdapter implements IYandexFoodMenuAdapter {
       nutrients: this.mapNutrients(item.nutrients_detailed),
       isEstimated: sourceDescription !== null,
       sourceDescription,
+      categoryNames:
+        categoryName === undefined || categoryName === ""
+          ? []
+          : [categoryName],
     };
   }
 
   private mapWeightGrams(item: IMenuItemResponse): number | null {
     const measure = item.measure;
 
-    if (measure?.measure_unit === "g") {
-      return this.toNumber(measure.value);
-    }
-
-    return typeof item.weight === "string"
-      ? this.toNumber(item.weight)
-      : null;
+    return measure?.measure_unit === undefined
+      ? parseWeightGrams(item.weight)
+      : parseWeightGrams(`${measure.value ?? ""} ${measure.measure_unit}`);
   }
 
   private mapNutrients(

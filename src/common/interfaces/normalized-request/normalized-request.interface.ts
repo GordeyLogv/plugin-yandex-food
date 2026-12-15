@@ -1,4 +1,4 @@
-import type { CommandEnum } from "../../enums";
+import type { CommandEnum, OfferSelectionStrategyEnum } from "../../enums";
 
 export interface INormalizedRequest {
   dataDir: INormalizedDataDir;
@@ -12,5 +12,6 @@ export interface INormalizedDataDir {
 export interface INormalizedCommand {
   command: CommandEnum;
   message: string;
+  strategy: OfferSelectionStrategyEnum;
   address?: string;
 }

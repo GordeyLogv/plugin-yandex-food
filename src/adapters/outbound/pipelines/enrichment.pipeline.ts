@@ -126,7 +126,19 @@ export class EnrichmentPipeline implements IEnrichmentPipeline {
 
     for (const item of menu) {
       if (item.publicId !== null) {
-        nutritionByPublicId.set(item.publicId, item);
+        const existing = nutritionByPublicId.get(item.publicId);
+
+        nutritionByPublicId.set(
+          item.publicId,
+          existing === undefined
+            ? item
+            : {
+                ...existing,
+                categoryNames: [
+                  ...new Set([...existing.categoryNames, ...item.categoryNames]),
+                ],
+              },
+        );
       }
     }
 
@@ -164,6 +176,8 @@ export class EnrichmentPipeline implements IEnrichmentPipeline {
 
     return {
       ...item,
+      weightGrams: nutritionItem?.weightGrams ?? item.weightGrams,
+      categoryNames: nutritionItem?.categoryNames ?? item.categoryNames,
       nutrition:
         nutritionItem === undefined ? null : mapNutrition(nutritionItem),
     };

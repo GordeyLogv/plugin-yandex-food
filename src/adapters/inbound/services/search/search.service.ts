@@ -4,6 +4,7 @@ import type {
   IAuthService,
   IEnrichmentPipeline,
   INormalizedCommand,
+  IOfferSelectionTool,
   ISearchPipeline,
   ISearchService,
 } from "../../../../common/interfaces";
@@ -21,11 +22,11 @@ export class SearchService implements ISearchService {
     private readonly searchPipeline: ISearchPipeline,
     @inject(TOKENS.EnrichmentPipeline)
     private readonly enrichmentPipeline: IEnrichmentPipeline,
+    @inject(TOKENS.OfferSelectionTool)
+    private readonly offerSelectionTool: IOfferSelectionTool,
   ) {}
 
-  public async execute(
-    normalizedRequest: INormalizedCommand,
-  ): Promise<string> {
+  public async execute(normalizedRequest: INormalizedCommand): Promise<string> {
     const authState = await this.authService.ensureAuthenticated(
       SessionProvider.YandexFood,
     );
@@ -39,11 +40,18 @@ export class SearchService implements ISearchService {
       result.coordinates,
       result.places,
     );
+    const selectionResult = this.offerSelectionTool.execute(
+      places,
+      normalizedRequest.strategy,
+      normalizedRequest.message,
+    );
 
     return JSON.stringify({
       query: result.query,
       address: result.address,
-      places,
+      strategy: normalizedRequest.strategy,
+      selection: selectionResult.selection,
+      stats: selectionResult.stats,
     });
   }
 }

@@ -7,7 +7,9 @@ import type {
   INormalizedRequestHelper,
 } from "../../interfaces";
 
-import { mapCommand } from "../../mappers";
+import { mapCommand, mapOfferSelectionStrategy } from "../../mappers";
+
+import { OfferSelectionStrategyEnum } from "../../enums";
 
 @injectable()
 export class NormalizedRequestHelper implements INormalizedRequestHelper {
@@ -18,6 +20,7 @@ export class NormalizedRequestHelper implements INormalizedRequestHelper {
         data: { type: "string" },
         query: { type: "string" },
         message: { type: "string" },
+        strategy: { type: "string" },
         address: { type: "string" },
       },
       strict: true,
@@ -36,12 +39,18 @@ export class NormalizedRequestHelper implements INormalizedRequestHelper {
     }
 
     const address = values.address?.trim();
+    const strategy = values.strategy?.trim();
 
     return {
       dataDir: { DirPath: values.data },
       request: {
         command: mapCommand(values.query),
         message: values.message,
+        strategy: mapOfferSelectionStrategy(
+          strategy === undefined || strategy === ""
+            ? OfferSelectionStrategyEnum.BestValue
+            : strategy,
+        ),
         ...(address === undefined || address === "" ? {} : { address }),
       },
     };

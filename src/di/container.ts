@@ -17,6 +17,7 @@ import type {
   IEnrichmentPipeline,
   IMigrationTool,
   INormalizedRequestHelper,
+  IOfferSelectionTool,
   IQueueTool,
   IRetryTool,
   ISearchPipeline,
@@ -42,6 +43,7 @@ import { NormalizedRequestHelper } from "../common/helpers";
 
 
 import { CipherTool } from "../common/tools/cipher";
+import { OfferSelectionTool } from "../common/tools/offer-selection";
 import { QueueTool } from "../common/tools/queue";
 import { RetryTool } from "../common/tools/retry";
 import { CreateStorageTool, DatabaseTool, MigrationTool } from "../common/tools/storage";
@@ -61,6 +63,7 @@ container.bind<IMigrationTool>(TOKENS.MigrationTool).to(MigrationTool);
 container.bind<ICipherTool>(TOKENS.CipherTool).to(CipherTool);
 container.bind<IRetryTool>(TOKENS.RetryTool).to(RetryTool);
 container.bind<IQueueTool>(TOKENS.QueueTool).to(QueueTool);
+container.bind<IOfferSelectionTool>(TOKENS.OfferSelectionTool).to(OfferSelectionTool);
 container.bind<IDatabase>(TOKENS.Database).toDynamicValue(
   (): IDatabase => ({
     prepare: (sql: string): StatementSync => container.get<Storage>(TOKENS.Storage).getDatabase().prepare(sql),

@@ -8,6 +8,8 @@ import type {
   IYandexFoodSearchPlace,
 } from "../../../../common/interfaces";
 
+import { parseRubles, parseWeightGrams } from "../../../../common/helpers";
+
 // Поиск: пагинация по pagination.context.
 // Маршрут и схема ответа: .agents/docs/network/search.md
 const SEARCH_URL =
@@ -18,6 +20,7 @@ interface ISearchItemResponse {
   public_id?: string;
   title?: string;
   price?: string;
+  decimal_price?: string | number;
   decimal_old_price?: string | number;
   price_discount_value?: string | number;
   weight?: string;
@@ -158,15 +161,19 @@ export class YandexFoodSearchAdapter implements IYandexFoodSearchAdapter {
       publicId: typeof item.public_id === "string" ? item.public_id : null,
       title: item.title ?? "",
       price: item.price ?? "",
+      priceValue: parseRubles(item.decimal_price ?? item.price),
       oldPrice:
         item.decimal_old_price === undefined
           ? null
           : String(item.decimal_old_price),
+      oldPriceValue: parseRubles(item.decimal_old_price),
       priceDiscount:
         item.price_discount_value === undefined
           ? null
           : String(item.price_discount_value),
       weight: item.weight ?? null,
+      weightGrams: parseWeightGrams(item.weight),
+      categoryNames: [],
       pictureUrl: item.gallery?.[0]?.url ?? null,
       nutrition: null,
     };

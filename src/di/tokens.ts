@@ -26,6 +26,7 @@ export const TOKENS = {
   CipherTool: Symbol.for('CipherTool'),
   RetryTool: Symbol.for('RetryTool'),
   QueueTool: Symbol.for('QueueTool'),
+  OfferSelectionTool: Symbol.for('OfferSelectionTool'),
   Database: Symbol.for('Database'),
   SessionRepository: Symbol.for('SessionRepository'),
   AuthService: Symbol.for('AuthService'),

@@ -1,0 +1,13 @@
+export interface IOfferSelectionMetrics {
+  price: number;
+  oldPrice: number | null;
+  discountPercent: number;
+  totalPrice: number;
+  deliveryCost: number;
+  weightGrams: number | null;
+  proteins100: number | null;
+  calories100: number | null;
+  deliveryMinutes: number | null;
+  rating: number | null;
+  ratingCount: number | null;
+}
