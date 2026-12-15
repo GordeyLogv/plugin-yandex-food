@@ -14,8 +14,11 @@ export const TOKENS = {
   YandexFoodAuthAdapter: Symbol.for('YandexFoodAuthAdapter'),
   BrowserCookiesAdapter: Symbol.for('BrowserCookiesAdapter'),
   YandexFoodSessionValidationAdapter: Symbol.for('YandexFoodSessionValidationAdapter'),
+  AuthPipeline: Symbol.for('AuthPipeline'),
+  SessionValidationPipeline: Symbol.for('SessionValidationPipeline'),
   CipherTool: Symbol.for('CipherTool'),
   Database: Symbol.for('Database'),
   SessionRepository: Symbol.for('SessionRepository'),
-  SessionService: Symbol.for('SessionService'),
+  AuthService: Symbol.for('AuthService'),
+  SearchService: Symbol.for('SearchService'),
 } as const;

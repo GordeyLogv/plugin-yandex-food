@@ -3,10 +3,10 @@ import { inject, injectable } from "inversify";
 import type {
   ICommand,
   INormalizedCommand,
-  ISessionService,
+  ISearchService,
 } from "../../../../common/interfaces";
 
-import { CommandEnum, SessionProvider } from "../../../../common/enums";
+import { CommandEnum } from "../../../../common/enums";
 
 import { TOKENS } from "../../../../di/tokens.js";
 
@@ -15,15 +15,11 @@ export class SearchCommand implements ICommand {
   readonly command = CommandEnum.Search;
 
   constructor(
-    @inject(TOKENS.SessionService)
-    private readonly sessionService: ISessionService,
+    @inject(TOKENS.SearchService)
+    private readonly searchService: ISearchService,
   ) {}
 
-  async execute(_normalizedRequest: INormalizedCommand): Promise<string> {
-    const authState = await this.sessionService.ensureAuthenticated(
-      SessionProvider.YandexFood,
-    );
-
-    return `Получено состояние сессии Яндекс ID (записей cookie — ${authState.cookies.length}).`;
+  async execute(normalizedRequest: INormalizedCommand): Promise<string> {
+    return this.searchService.execute(normalizedRequest);
   }
 }

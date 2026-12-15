@@ -3,6 +3,8 @@ import type { StatementSync } from "node:sqlite";
 import { Container } from "inversify";
 
 import type {
+  IAuthPipeline,
+  IAuthService,
   IBrowserAdapter,
   IBrowserCloseAdapter,
   IBrowserCookiesAdapter,
@@ -14,8 +16,9 @@ import type {
   IDatabaseTool,
   IMigrationTool,
   INormalizedRequestHelper,
+  ISearchService,
   ISessionRepository,
-  ISessionService,
+  ISessionValidationPipeline,
   IYandexFoodAuthAdapter,
   IYandexFoodSessionValidationAdapter,
 } from "../common/interfaces";
@@ -24,7 +27,7 @@ import { CLI } from "../cli/cli.js";
 
 import { Storage } from "../storage";
 
-import { BrowserCloseAdapter, BrowserCookiesAdapter, BrowserHeadlessAdapter, BrowserVisibleAdapter, CommandAgregator, SearchCommand, SessionRepository, SessionService, YandexFoodAuthAdapter, YandexFoodSessionValidationAdapter } from "../adapters";
+import { AuthPipeline, AuthService, BrowserCloseAdapter, BrowserCookiesAdapter, BrowserHeadlessAdapter, BrowserVisibleAdapter, CommandAgregator, SearchCommand, SearchService, SessionRepository, SessionValidationPipeline, YandexFoodAuthAdapter, YandexFoodSessionValidationAdapter } from "../adapters";
 
 import { NormalizedRequestHelper } from "../common/helpers";
 
@@ -51,7 +54,8 @@ container.bind<IDatabase>(TOKENS.Database).toDynamicValue(
   }),
 );
 container.bind<ISessionRepository>(TOKENS.SessionRepository).to(SessionRepository);
-container.bind<ISessionService>(TOKENS.SessionService).to(SessionService);
+container.bind<IAuthService>(TOKENS.AuthService).to(AuthService);
+container.bind<ISearchService>(TOKENS.SearchService).to(SearchService);
 container.bind<ICommandAgregator>(TOKENS.CommandAgregator).to(CommandAgregator);
 container
   .bind<INormalizedRequestHelper>(TOKENS.NormalizedRequestHelper)
@@ -74,4 +78,8 @@ container
 container
   .bind<IYandexFoodSessionValidationAdapter>(TOKENS.YandexFoodSessionValidationAdapter)
   .to(YandexFoodSessionValidationAdapter);
+container.bind<IAuthPipeline>(TOKENS.AuthPipeline).to(AuthPipeline);
+container
+  .bind<ISessionValidationPipeline>(TOKENS.SessionValidationPipeline)
+  .to(SessionValidationPipeline);
 container.bind<ICommand>(TOKENS.Commands).to(SearchCommand);
