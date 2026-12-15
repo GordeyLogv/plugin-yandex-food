@@ -3,6 +3,7 @@ import { inject, injectable } from "inversify";
 import type {
   IAuthService,
   INormalizedCommand,
+  ISearchPipeline,
   ISearchService,
 } from "../../../../common/interfaces";
 
@@ -15,15 +16,22 @@ export class SearchService implements ISearchService {
   constructor(
     @inject(TOKENS.AuthService)
     private readonly authService: IAuthService,
+    @inject(TOKENS.SearchPipeline)
+    private readonly searchPipeline: ISearchPipeline,
   ) {}
 
   public async execute(
-    _normalizedRequest: INormalizedCommand,
+    normalizedRequest: INormalizedCommand,
   ): Promise<string> {
     const authState = await this.authService.ensureAuthenticated(
       SessionProvider.YandexFood,
     );
+    const result = await this.searchPipeline.execute(
+      authState.cookies,
+      normalizedRequest.message,
+      normalizedRequest.address,
+    );
 
-    return `Получено состояние сессии Яндекс ID (записей cookie — ${authState.cookies.length}).`;
+    return JSON.stringify(result);
   }
 }

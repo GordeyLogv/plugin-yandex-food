@@ -1,0 +1,1 @@
+export { YandexFoodAddressesAdapter } from "./yandex-food-addresses.adapter.js";

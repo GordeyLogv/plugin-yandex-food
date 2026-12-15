@@ -1,0 +1,1 @@
+export { YandexFoodAddressNormalizationAdapter } from "./yandex-food-address-normalization.adapter.js";

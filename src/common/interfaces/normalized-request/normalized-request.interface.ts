@@ -12,4 +12,5 @@ export interface INormalizedDataDir {
 export interface INormalizedCommand {
   command: CommandEnum;
   message: string;
+  address?: string;
 }

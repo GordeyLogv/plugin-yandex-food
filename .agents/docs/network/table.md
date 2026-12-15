@@ -16,9 +16,12 @@
 | `/api/v2/cart`                                  | DELETE | Очистить корзину заведения                                 | ✅     | 2026-12-14 | [cart.md](cart.md)     |
 | `/api/v2/cart`                                  | GET    | Чтение корзины — легаси-гипотеза, мёртв (405)              | ❌     | 2026-12-14 | [cart.md](cart.md)     |
 | `/api/v1/cart`                                  | GET    | Легаси-чтение: 200, но всегда пусто при наполненной v2     | ⚠️     | 2026-12-14 | [cart.md](cart.md)     |
-| `/api/v3/user/addresses`                        | GET    | Проверка активности сессии (200 auth / 401 guest)          | ✅     | 2026-12-14 | [auth.md](auth.md)     |
+| `/api/v3/user/addresses`                        | GET    | Проверка активности сессии (200 auth / 401 guest)          | ✅     | 2026-12-15 | [auth.md](auth.md)     |
 | `/web-api/passport/profile`                     | GET    | Профиль пользователя (200 и гостю — для сессии не годится) | ⚠️     | 2026-12-14 | [auth.md](auth.md)     |
 | `https://suggest-multi.yandex.net/eats-suggest` | GET    | Подсказки поиска                                           | ✅     | 2026-12-14 | [search.md](search.md) |
 | `/eats/v1/full-text-search/v1/search`           | POST   | Выдача поиска (заведения и блюда)                          | ✅     | 2026-12-14 | [search.md](search.md) |
 | `/eats/v1/eats-catalog/v2/brand/place`          | GET    | Карточка заведения, маппинг brand_slug → placeSlug         | ✅     | 2026-12-14 | [search.md](search.md) |
 | `/api/v2/menu/retrieve/{placeSlug}`             | GET    | Полное меню заведения                                      | ✅     | 2026-12-14 | [search.md](search.md) |
+| `/eats/v1/persuggest/v1/suggest`                | POST   | Текст адреса → координаты (`results[i].position=[lon,lat]`), без auth  | ✅     | 2026-12-15 | [geocoding.md](geocoding.md) |
+| `/eats/v1/persuggest/v1/finalsuggest`           | POST   | Финализация подсказки: уточнённые координаты + city/street/house      | ✅     | 2026-12-15 | [geocoding.md](geocoding.md) |
+| `/eats/v1/persuggest/v1/zerosuggest`            | POST   | Пустой ввод: сохранённые адреса с `place_type`/тегом `userplace_home` | ✅     | 2026-12-15 | [geocoding.md](geocoding.md) |

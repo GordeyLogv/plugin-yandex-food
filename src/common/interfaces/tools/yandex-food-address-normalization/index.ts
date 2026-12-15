@@ -1,0 +1,2 @@
+export type { IYandexFoodNormalizedAddress } from './yandex-food-normalized-address.interface.js';
+export type { IYandexFoodAddressNormalizationAdapter } from './yandex-food-address-normalization-adapter.interface.js';

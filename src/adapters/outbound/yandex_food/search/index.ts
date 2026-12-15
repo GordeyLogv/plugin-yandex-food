@@ -1,0 +1,1 @@
+export { YandexFoodSearchAdapter } from "./yandex-food-search.adapter.js";

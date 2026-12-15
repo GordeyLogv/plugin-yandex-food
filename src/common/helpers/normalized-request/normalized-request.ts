@@ -18,6 +18,7 @@ export class NormalizedRequestHelper implements INormalizedRequestHelper {
         data: { type: "string" },
         query: { type: "string" },
         message: { type: "string" },
+        address: { type: "string" },
       },
       strict: true,
     });
@@ -34,11 +35,14 @@ export class NormalizedRequestHelper implements INormalizedRequestHelper {
       throw new Error("The --message argument is required");
     }
 
+    const address = values.address?.trim();
+
     return {
       dataDir: { DirPath: values.data },
       request: {
         command: mapCommand(values.query),
         message: values.message,
+        ...(address === undefined || address === "" ? {} : { address }),
       },
     };
   }

@@ -16,10 +16,14 @@ import type {
   IDatabaseTool,
   IMigrationTool,
   INormalizedRequestHelper,
+  ISearchPipeline,
   ISearchService,
   ISessionRepository,
   ISessionValidationPipeline,
+  IYandexFoodAddressNormalizationAdapter,
+  IYandexFoodAddressesAdapter,
   IYandexFoodAuthAdapter,
+  IYandexFoodSearchAdapter,
   IYandexFoodSessionValidationAdapter,
 } from "../common/interfaces";
 
@@ -27,7 +31,7 @@ import { CLI } from "../cli/cli.js";
 
 import { Storage } from "../storage";
 
-import { AuthPipeline, AuthService, BrowserCloseAdapter, BrowserCookiesAdapter, BrowserHeadlessAdapter, BrowserVisibleAdapter, CommandAgregator, SearchCommand, SearchService, SessionRepository, SessionValidationPipeline, YandexFoodAuthAdapter, YandexFoodSessionValidationAdapter } from "../adapters";
+import { AuthPipeline, AuthService, BrowserCloseAdapter, BrowserCookiesAdapter, BrowserHeadlessAdapter, BrowserVisibleAdapter, CommandAgregator, SearchCommand, SearchPipeline, SearchService, SessionRepository, SessionValidationPipeline, YandexFoodAddressNormalizationAdapter, YandexFoodAddressesAdapter, YandexFoodAuthAdapter, YandexFoodSearchAdapter, YandexFoodSessionValidationAdapter } from "../adapters";
 
 import { NormalizedRequestHelper } from "../common/helpers";
 
@@ -64,6 +68,17 @@ container
   .bind<IYandexFoodAuthAdapter>(TOKENS.YandexFoodAuthAdapter)
   .to(YandexFoodAuthAdapter);
 container
+  .bind<IYandexFoodAddressNormalizationAdapter>(
+    TOKENS.YandexFoodAddressNormalizationAdapter,
+  )
+  .to(YandexFoodAddressNormalizationAdapter);
+container
+  .bind<IYandexFoodAddressesAdapter>(TOKENS.YandexFoodAddressesAdapter)
+  .to(YandexFoodAddressesAdapter);
+container
+  .bind<IYandexFoodSearchAdapter>(TOKENS.YandexFoodSearchAdapter)
+  .to(YandexFoodSearchAdapter);
+container
   .bind<IBrowserCookiesAdapter>(TOKENS.BrowserCookiesAdapter)
   .to(BrowserCookiesAdapter);
 container
@@ -79,6 +94,7 @@ container
   .bind<IYandexFoodSessionValidationAdapter>(TOKENS.YandexFoodSessionValidationAdapter)
   .to(YandexFoodSessionValidationAdapter);
 container.bind<IAuthPipeline>(TOKENS.AuthPipeline).to(AuthPipeline);
+container.bind<ISearchPipeline>(TOKENS.SearchPipeline).to(SearchPipeline);
 container
   .bind<ISessionValidationPipeline>(TOKENS.SessionValidationPipeline)
   .to(SessionValidationPipeline);
