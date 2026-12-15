@@ -1,0 +1,180 @@
+import { inject, injectable } from "inversify";
+import type { Cookie, Page } from "playwright";
+
+import type {
+  IBrowserAdapter,
+  IBrowserCloseAdapter,
+  IBrowserCookiesAdapter,
+  IEnrichmentPipeline,
+  IQueueTool,
+  IYandexFoodCoordinates,
+  IYandexFoodMenuAdapter,
+  IYandexFoodMenuNutritionItem,
+  IYandexFoodPlaceCardAdapter,
+  IYandexFoodPlaceDelivery,
+  IYandexFoodSearchItem,
+  IYandexFoodSearchPlace,
+} from "../../../common/interfaces";
+
+import { mapNutrition } from "../../../common/mappers";
+
+import { TOKENS } from "../../../di/tokens.js";
+
+const CONCURRENCY = 3;
+const DELAY_MS = 150;
+const BUDGET_MS = 5 * 60 * 1000;
+
+interface IPlaceEnrichment {
+  deliveryInfo: IYandexFoodPlaceDelivery | null;
+  rating: number | null;
+  ratingCount: number | null;
+  nutritionByPublicId: Map<string, IYandexFoodMenuNutritionItem>;
+}
+
+@injectable()
+export class EnrichmentPipeline implements IEnrichmentPipeline {
+  constructor(
+    @inject(TOKENS.BrowserHeadlessAdapter)
+    private readonly browserAdapter: IBrowserAdapter,
+    @inject(TOKENS.BrowserCookiesAdapter)
+    private readonly browserCookiesAdapter: IBrowserCookiesAdapter,
+    @inject(TOKENS.YandexFoodMenuAdapter)
+    private readonly menuAdapter: IYandexFoodMenuAdapter,
+    @inject(TOKENS.YandexFoodPlaceCardAdapter)
+    private readonly placeCardAdapter: IYandexFoodPlaceCardAdapter,
+    @inject(TOKENS.QueueTool)
+    private readonly queueTool: IQueueTool,
+    @inject(TOKENS.BrowserCloseAdapter)
+    private readonly browserCloseAdapter: IBrowserCloseAdapter,
+  ) {}
+
+  public async execute(
+    cookies: Cookie[],
+    coordinates: IYandexFoodCoordinates,
+    places: IYandexFoodSearchPlace[],
+  ): Promise<IYandexFoodSearchPlace[]> {
+    if (places.length === 0) {
+      return [];
+    }
+
+    const { browser, page } = await this.browserAdapter.execute();
+
+    try {
+      const { page: authorizedPage } =
+        await this.browserCookiesAdapter.execute(browser, page, cookies);
+      const deadline = Date.now() + BUDGET_MS;
+      const tasks = places.map(
+        (place) => () =>
+          this.enrichPlace(authorizedPage, coordinates, place, deadline),
+      );
+      const results = await this.queueTool.execute(tasks, {
+        concurrency: CONCURRENCY,
+        delayMs: DELAY_MS,
+      });
+
+      if (results.every((result) => result.status === "rejected")) {
+        throw new Error("Обогащение не удалось ни для одного заведения");
+      }
+
+      return results.map((result, index) =>
+        result.status === "fulfilled"
+          ? this.mergePlace(places[index], result.value)
+          : places[index],
+      );
+    } finally {
+      await this.browserCloseAdapter.execute(browser);
+    }
+  }
+
+  private async enrichPlace(
+    page: Page,
+    coordinates: IYandexFoodCoordinates,
+    place: IYandexFoodSearchPlace,
+    deadline: number,
+  ): Promise<IPlaceEnrichment> {
+    if (Date.now() > deadline) {
+      return this.emptyEnrichment();
+    }
+
+    const cardAttempt =
+      place.brandSlug === null
+        ? null
+        : this.placeCardAdapter.execute(page, place.brandSlug, coordinates);
+    const menuAttempt =
+      place.slug === ""
+        ? null
+        : this.menuAdapter.execute(page, place.slug, coordinates);
+    const [cardResult, menuResult] = await Promise.allSettled([
+      cardAttempt ?? Promise.resolve(null),
+      menuAttempt ?? Promise.resolve([]),
+    ]);
+    const attempted = (cardAttempt === null ? 0 : 1) + (menuAttempt === null ? 0 : 1);
+    const failed =
+      (cardAttempt !== null && cardResult.status === "rejected" ? 1 : 0) +
+      (menuAttempt !== null && menuResult.status === "rejected" ? 1 : 0);
+
+    if (attempted > 0 && failed === attempted) {
+      throw cardResult.status === "rejected"
+        ? cardResult.reason
+        : (menuResult as PromiseRejectedResult).reason;
+    }
+
+    const card = cardResult.status === "fulfilled" ? cardResult.value : null;
+    const menu =
+      menuResult.status === "fulfilled" ? menuResult.value : [];
+    const nutritionByPublicId = new Map<string, IYandexFoodMenuNutritionItem>();
+
+    for (const item of menu) {
+      if (item.publicId !== null) {
+        nutritionByPublicId.set(item.publicId, item);
+      }
+    }
+
+    return {
+      deliveryInfo: card?.delivery ?? null,
+      rating: card?.rating ?? null,
+      ratingCount: card?.ratingCount ?? null,
+      nutritionByPublicId,
+    };
+  }
+
+  private mergePlace(
+    place: IYandexFoodSearchPlace,
+    enrichment: IPlaceEnrichment,
+  ): IYandexFoodSearchPlace {
+    return {
+      ...place,
+      deliveryInfo: enrichment.deliveryInfo,
+      rating: enrichment.rating,
+      ratingCount: enrichment.ratingCount,
+      items: place.items.map((item) =>
+        this.mergeItem(item, enrichment.nutritionByPublicId),
+      ),
+    };
+  }
+
+  private mergeItem(
+    item: IYandexFoodSearchItem,
+    nutritionByPublicId: Map<string, IYandexFoodMenuNutritionItem>,
+  ): IYandexFoodSearchItem {
+    const nutritionItem =
+      item.publicId === null
+        ? undefined
+        : nutritionByPublicId.get(item.publicId);
+
+    return {
+      ...item,
+      nutrition:
+        nutritionItem === undefined ? null : mapNutrition(nutritionItem),
+    };
+  }
+
+  private emptyEnrichment(): IPlaceEnrichment {
+    return {
+      deliveryInfo: null,
+      rating: null,
+      ratingCount: null,
+      nutritionByPublicId: new Map(),
+    };
+  }
+}

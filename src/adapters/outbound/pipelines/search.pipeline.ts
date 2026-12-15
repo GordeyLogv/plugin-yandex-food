@@ -55,7 +55,12 @@ export class SearchPipeline implements ISearchPipeline {
         resolved.coordinates,
       );
 
-      return { query, address: resolved.fullText, places };
+      return {
+        query,
+        address: resolved.fullText,
+        coordinates: resolved.coordinates,
+        places,
+      };
     } finally {
       await this.browserCloseAdapter.execute(browser);
     }

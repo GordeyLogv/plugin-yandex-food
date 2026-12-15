@@ -25,3 +25,5 @@
 | `/eats/v1/persuggest/v1/suggest`                | POST   | Текст адреса → координаты (`results[i].position=[lon,lat]`), без auth  | ✅     | 2026-12-15 | [geocoding.md](geocoding.md) |
 | `/eats/v1/persuggest/v1/finalsuggest`           | POST   | Финализация подсказки: уточнённые координаты + city/street/house      | ✅     | 2026-12-15 | [geocoding.md](geocoding.md) |
 | `/eats/v1/persuggest/v1/zerosuggest`            | POST   | Пустой ввод: сохранённые адреса с `place_type`/тегом `userplace_home` | ✅     | 2026-12-15 | [geocoding.md](geocoding.md) |
+| `/eats/v1/eats-plus/v1/status`                  | GET    | Статус Плюс: 200 auth / 401 guest; доставку не описывает   | ✅     | 2026-12-15 | [delivery.md](delivery.md) |
+| `/eats/v1/coupons/referral`                     | POST   | Реферальный купон (204, тело пустое)                       | ✅     | 2026-12-15 | [delivery.md](delivery.md) |

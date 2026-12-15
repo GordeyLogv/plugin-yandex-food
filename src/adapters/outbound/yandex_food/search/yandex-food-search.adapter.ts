@@ -15,8 +15,11 @@ const SEARCH_URL =
 
 interface ISearchItemResponse {
   id?: string | number;
+  public_id?: string;
   title?: string;
   price?: string;
+  decimal_old_price?: string | number;
+  price_discount_value?: string | number;
   weight?: string;
   gallery?: { url?: string }[];
 }
@@ -142,6 +145,9 @@ export class YandexFoodSearchAdapter implements IYandexFoodSearchAdapter {
           return value === undefined ? [] : [value];
         }) ?? [],
       pictureUrl: place.picture?.url ?? null,
+      rating: null,
+      ratingCount: null,
+      deliveryInfo: null,
       items: place.items?.map((item) => this.mapItem(item)) ?? [],
     };
   }
@@ -149,10 +155,20 @@ export class YandexFoodSearchAdapter implements IYandexFoodSearchAdapter {
   private mapItem(item: ISearchItemResponse): IYandexFoodSearchItem {
     return {
       id: String(item.id ?? ""),
+      publicId: typeof item.public_id === "string" ? item.public_id : null,
       title: item.title ?? "",
       price: item.price ?? "",
+      oldPrice:
+        item.decimal_old_price === undefined
+          ? null
+          : String(item.decimal_old_price),
+      priceDiscount:
+        item.price_discount_value === undefined
+          ? null
+          : String(item.price_discount_value),
       weight: item.weight ?? null,
       pictureUrl: item.gallery?.[0]?.url ?? null,
+      nutrition: null,
     };
   }
 

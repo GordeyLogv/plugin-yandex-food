@@ -1,3 +1,4 @@
+import type { IYandexFoodPlaceDelivery } from "./yandex-food-place-delivery.interface.js";
 import type { IYandexFoodSearchItem } from "./yandex-food-search-item.interface.js";
 
 export interface IYandexFoodSearchPlace {
@@ -13,5 +14,8 @@ export interface IYandexFoodSearchPlace {
   tags: string[];
   lowerMeta: string[];
   pictureUrl: string | null;
+  rating: number | null;
+  ratingCount: number | null;
+  deliveryInfo: IYandexFoodPlaceDelivery | null;
   items: IYandexFoodSearchItem[];
 }

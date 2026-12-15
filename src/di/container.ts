@@ -14,8 +14,11 @@ import type {
   ICreateStorageTool,
   IDatabase,
   IDatabaseTool,
+  IEnrichmentPipeline,
   IMigrationTool,
   INormalizedRequestHelper,
+  IQueueTool,
+  IRetryTool,
   ISearchPipeline,
   ISearchService,
   ISessionRepository,
@@ -23,6 +26,8 @@ import type {
   IYandexFoodAddressNormalizationAdapter,
   IYandexFoodAddressesAdapter,
   IYandexFoodAuthAdapter,
+  IYandexFoodMenuAdapter,
+  IYandexFoodPlaceCardAdapter,
   IYandexFoodSearchAdapter,
   IYandexFoodSessionValidationAdapter,
 } from "../common/interfaces";
@@ -31,12 +36,14 @@ import { CLI } from "../cli/cli.js";
 
 import { Storage } from "../storage";
 
-import { AuthPipeline, AuthService, BrowserCloseAdapter, BrowserCookiesAdapter, BrowserHeadlessAdapter, BrowserVisibleAdapter, CommandAgregator, SearchCommand, SearchPipeline, SearchService, SessionRepository, SessionValidationPipeline, YandexFoodAddressNormalizationAdapter, YandexFoodAddressesAdapter, YandexFoodAuthAdapter, YandexFoodSearchAdapter, YandexFoodSessionValidationAdapter } from "../adapters";
+import { AuthPipeline, AuthService, BrowserCloseAdapter, BrowserCookiesAdapter, BrowserHeadlessAdapter, BrowserVisibleAdapter, CommandAgregator, EnrichmentPipeline, SearchCommand, SearchPipeline, SearchService, SessionRepository, SessionValidationPipeline, YandexFoodAddressNormalizationAdapter, YandexFoodAddressesAdapter, YandexFoodAuthAdapter, YandexFoodMenuAdapter, YandexFoodPlaceCardAdapter, YandexFoodSearchAdapter, YandexFoodSessionValidationAdapter } from "../adapters";
 
 import { NormalizedRequestHelper } from "../common/helpers";
 
 
 import { CipherTool } from "../common/tools/cipher";
+import { QueueTool } from "../common/tools/queue";
+import { RetryTool } from "../common/tools/retry";
 import { CreateStorageTool, DatabaseTool, MigrationTool } from "../common/tools/storage";
 
 import { Plugin } from "../plugin.js";
@@ -52,6 +59,8 @@ container.bind<ICreateStorageTool>(TOKENS.CreateStorageTool).to(CreateStorageToo
 container.bind<IDatabaseTool>(TOKENS.DatabaseTool).to(DatabaseTool);
 container.bind<IMigrationTool>(TOKENS.MigrationTool).to(MigrationTool);
 container.bind<ICipherTool>(TOKENS.CipherTool).to(CipherTool);
+container.bind<IRetryTool>(TOKENS.RetryTool).to(RetryTool);
+container.bind<IQueueTool>(TOKENS.QueueTool).to(QueueTool);
 container.bind<IDatabase>(TOKENS.Database).toDynamicValue(
   (): IDatabase => ({
     prepare: (sql: string): StatementSync => container.get<Storage>(TOKENS.Storage).getDatabase().prepare(sql),
@@ -76,6 +85,12 @@ container
   .bind<IYandexFoodAddressesAdapter>(TOKENS.YandexFoodAddressesAdapter)
   .to(YandexFoodAddressesAdapter);
 container
+  .bind<IYandexFoodMenuAdapter>(TOKENS.YandexFoodMenuAdapter)
+  .to(YandexFoodMenuAdapter);
+container
+  .bind<IYandexFoodPlaceCardAdapter>(TOKENS.YandexFoodPlaceCardAdapter)
+  .to(YandexFoodPlaceCardAdapter);
+container
   .bind<IYandexFoodSearchAdapter>(TOKENS.YandexFoodSearchAdapter)
   .to(YandexFoodSearchAdapter);
 container
@@ -95,6 +110,9 @@ container
   .to(YandexFoodSessionValidationAdapter);
 container.bind<IAuthPipeline>(TOKENS.AuthPipeline).to(AuthPipeline);
 container.bind<ISearchPipeline>(TOKENS.SearchPipeline).to(SearchPipeline);
+container
+  .bind<IEnrichmentPipeline>(TOKENS.EnrichmentPipeline)
+  .to(EnrichmentPipeline);
 container
   .bind<ISessionValidationPipeline>(TOKENS.SessionValidationPipeline)
   .to(SessionValidationPipeline);

@@ -2,6 +2,7 @@ import { inject, injectable } from "inversify";
 
 import type {
   IAuthService,
+  IEnrichmentPipeline,
   INormalizedCommand,
   ISearchPipeline,
   ISearchService,
@@ -18,6 +19,8 @@ export class SearchService implements ISearchService {
     private readonly authService: IAuthService,
     @inject(TOKENS.SearchPipeline)
     private readonly searchPipeline: ISearchPipeline,
+    @inject(TOKENS.EnrichmentPipeline)
+    private readonly enrichmentPipeline: IEnrichmentPipeline,
   ) {}
 
   public async execute(
@@ -31,7 +34,16 @@ export class SearchService implements ISearchService {
       normalizedRequest.message,
       normalizedRequest.address,
     );
+    const places = await this.enrichmentPipeline.execute(
+      authState.cookies,
+      result.coordinates,
+      result.places,
+    );
 
-    return JSON.stringify(result);
+    return JSON.stringify({
+      query: result.query,
+      address: result.address,
+      places,
+    });
   }
 }
