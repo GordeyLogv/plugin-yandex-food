@@ -45,6 +45,13 @@ export class SearchService implements ISearchService {
       normalizedRequest.strategy,
       normalizedRequest.message,
     );
+    const rejectionSummary = Object.entries(
+      selectionResult.stats.rejected.byReason,
+    )
+      .sort(([, left], [, right]) => (right ?? 0) - (left ?? 0))
+      .slice(0, 3)
+      .map(([reason, count]) => `${reason} (${count ?? 0})`)
+      .join(", ");
 
     return JSON.stringify({
       query: result.query,
@@ -53,6 +60,14 @@ export class SearchService implements ISearchService {
       selection: selectionResult.selection,
       stats: selectionResult.stats,
       enrichment: { skipped },
+      ...(selectionResult.selection === null
+        ? {
+            message:
+              `По запросу «${normalizedRequest.message}» не найдено подходящего блюда. ` +
+              `Основные причины отказов: ${rejectionSummary}. ` +
+              `Плагин рассчитан на готовые блюда — попробуйте конкретное: бургер, пицца, шашлык, плов, суп.`,
+          }
+        : {}),
     });
   }
 }

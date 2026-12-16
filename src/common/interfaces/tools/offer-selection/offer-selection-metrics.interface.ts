@@ -8,6 +8,8 @@ export interface IOfferSelectionMetrics {
   weightGrams: number | null;
   proteins100: number | null;
   calories100: number | null;
+  proteinsPortion: number | null;
+  caloriesPortion: number | null;
   deliveryMinutes: number | null;
   rating: number | null;
   ratingCount: number | null;

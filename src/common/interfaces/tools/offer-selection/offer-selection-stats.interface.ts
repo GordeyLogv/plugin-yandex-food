@@ -14,6 +14,7 @@ export interface IOfferSelectionDebugSample {
 export interface IOfferSelectionDebugRelevance {
   titleAndCategory: number;
   titleOnly: number;
+  titlePrefix: number;
   categoryOnly: number;
   none: number;
 }
