@@ -7,7 +7,6 @@ export interface IYandexFoodNutrients {
 
 export interface IYandexFoodNutrition {
   per100g: IYandexFoodNutrients;
-  perPortion: IYandexFoodNutrients | null;
   isEstimated: boolean;
   sourceDescription: string | null;
 }

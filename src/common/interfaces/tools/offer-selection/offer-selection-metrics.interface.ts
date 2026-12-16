@@ -1,6 +1,5 @@
 export interface IOfferSelectionMetrics {
   price: number;
-  scoringPrice: number;
   oldPrice: number | null;
   discountPercent: number;
   totalPrice: number;

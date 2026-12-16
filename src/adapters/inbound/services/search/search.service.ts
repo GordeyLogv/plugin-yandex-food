@@ -57,10 +57,10 @@ export class SearchService implements ISearchService {
       query: result.query,
       address: result.address,
       strategy: normalizedRequest.strategy,
-      selection: selectionResult.selection,
+      offers: selectionResult.offers,
       stats: selectionResult.stats,
       enrichment: { skipped },
-      ...(selectionResult.selection === null
+      ...(selectionResult.offers.length === 0
         ? {
             message:
               `По запросу «${normalizedRequest.message}» не найдено подходящего блюда. ` +

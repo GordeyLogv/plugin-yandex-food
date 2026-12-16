@@ -1,6 +1,7 @@
 export enum OfferRejectionReasonEnum {
   Unavailable = "unavailable",
   NoPrice = "no-price",
+  BelowMinimalOrder = "below-minimal-order",
   AnomalousPrice = "anomalous-price",
   AnomalousWeight = "anomalous-weight",
   NoWeight = "no-weight",
@@ -9,4 +10,5 @@ export enum OfferRejectionReasonEnum {
   LowProteinPortion = "low-protein-portion",
   NoDelivery = "no-delivery",
   NotRelevant = "not-relevant",
+  SemiFinished = "semi-finished",
 }

@@ -20,30 +20,22 @@ import type {
 
 const DEBUG_ENV = "OFFER_SELECTION_DEBUG";
 const MAX_DEBUG_SAMPLES = 10;
-const MIN_RATING_COUNT = 20;
-const DISCOUNT_SATURATION_PERCENT = 40;
-const DISCOUNT_WEIGHT = 0.2;
-const RATING_NEUTRAL = 3;
-const RATING_RANGE = 2;
-const RATING_WEIGHT = 0.1;
-const TIME_MIN_MINUTES = 20;
-const TIME_RANGE_MINUTES = 40;
-const TIME_WEIGHT = 0.1;
-const PRICE_WEIGHT = 0.1;
-const ESTIMATED_FACTOR = 0.95;
 const MIN_TOTAL_PRICE = 1;
 const MAX_NUTRIENT_MASS_GRAMS = 100;
 const MAX_PROTEIN_GRAMS = 35;
 const MAX_CALORIES_PER_100G = 600;
+const MIN_PROTEIN_PER_100G = 4;
 const MIN_TOKEN_LENGTH = 3;
 const STEM_LENGTH = 4;
-const SHORT_TOKEN_TAIL_MAX = 2;
 const INFLECTION_TAIL_MAX = 2;
 const MAX_ANOMALOUS_DISCOUNT_PERCENT = 90;
 const MIN_ANOMALOUS_PRICE = 50;
 const MIN_PLAUSIBLE_WEIGHT_GRAMS = 5;
-const MAX_PLAUSIBLE_WEIGHT_GRAMS = 10_000;
+const MAX_PLAUSIBLE_WEIGHT_GRAMS = 1_200;
 const MIN_PROTEIN_PORTION_GRAMS = 20;
+const MAX_SELECTED_OFFERS = 5;
+
+const SEMI_FINISHED_MARKERS = ["заморож", "охлажд", "полуфабр", "вари"];
 
 const STOP_WORDS = new Set([
   "без",
@@ -116,7 +108,6 @@ type TRelevanceKind =
   | "weak";
 
 interface IRelevanceResult {
-  factor: number;
   kind: TRelevanceKind;
 }
 
@@ -124,7 +115,6 @@ interface ICandidateData {
   place: IYandexFoodSearchPlace;
   item: IYandexFoodSearchItem;
   metrics: IOfferSelectionMetrics;
-  relevance: number;
   relevanceKind: TRelevanceKind;
 }
 
@@ -155,13 +145,6 @@ interface IPassResult {
   debug: IOfferSelectionDebug | null;
 }
 
-interface INormalizationValues {
-  proteinPortions: number[];
-  caloriePortions: number[];
-  weights: number[];
-  prices: number[];
-}
-
 @injectable()
 export class OfferSelectionTool implements IOfferSelectionTool {
   public execute(
@@ -170,26 +153,15 @@ export class OfferSelectionTool implements IOfferSelectionTool {
     query: string,
   ): IOfferSelectionResult {
     const tokens = this.getQueryTokens(query);
-    const strict = this.collectCandidates(places, strategy, tokens, false);
+    const pass = this.collectCandidates(places, strategy, tokens);
 
-    if (strict.candidates.length > 0) {
-      return this.finish(places.length, strict, strategy, "relevant", false);
-    }
-
-    const weak = this.collectCandidates(places, strategy, tokens, true);
-
-    if (weak.debug !== null && strict.debug !== null) {
-      weak.debug.relevance = strict.debug.relevance;
-    }
-
-    return this.finish(places.length, weak, strategy, "weak", true);
+    return this.finish(places.length, pass, strategy);
   }
 
   private collectCandidates(
     places: IYandexFoodSearchPlace[],
     strategy: OfferSelectionStrategyEnum,
     tokens: string[],
-    allowWeak: boolean,
   ): IPassResult {
     const byReason: Partial<Record<OfferRejectionReasonEnum, number>> = {};
     const candidates: ICandidateData[] = [];
@@ -199,13 +171,10 @@ export class OfferSelectionTool implements IOfferSelectionTool {
     for (const place of places) {
       for (const item of place.items) {
         offers += 1;
-        const strictRelevance = this.getRelevance(item, tokens);
-        const relevance: IRelevanceResult | null =
-          strictRelevance ??
-          (allowWeak ? { factor: 1, kind: "weak" } : null);
+        const relevance = this.getRelevance(item, tokens);
 
-        if (!allowWeak && debug !== null) {
-          this.countDebugRelevance(debug, strictRelevance);
+        if (debug !== null) {
+          this.countDebugRelevance(debug, relevance);
         }
 
         const result = this.buildCandidate(place, item, strategy, relevance);
@@ -237,8 +206,6 @@ export class OfferSelectionTool implements IOfferSelectionTool {
     placesCount: number,
     pass: IPassResult,
     strategy: OfferSelectionStrategyEnum,
-    match: "relevant" | "weak",
-    fallback: boolean,
   ): IOfferSelectionResult {
     const stats: IOfferSelectionStats = {
       places: placesCount,
@@ -249,18 +216,14 @@ export class OfferSelectionTool implements IOfferSelectionTool {
         byReason: pass.byReason,
       },
       ...(pass.debug === null ? {} : { debug: pass.debug }),
-      ...(fallback ? { fallback: true } : {}),
     };
-
-    if (pass.candidates.length === 0) {
-      return { selection: null, stats };
-    }
-
     const scored = this.scoreCandidates(pass.candidates, strategy);
     scored.sort((left, right) => this.compare(left, right, strategy));
 
     return {
-      selection: this.toSelectedOffer(scored[0], strategy, match),
+      offers: scored
+        .slice(0, MAX_SELECTED_OFFERS)
+        .map((candidate) => this.toSelectedOffer(candidate)),
       stats,
     };
   }
@@ -275,12 +238,25 @@ export class OfferSelectionTool implements IOfferSelectionTool {
       return { reason: OfferRejectionReasonEnum.NotRelevant };
     }
 
+    if (this.isSemiFinished(item)) {
+      return { reason: OfferRejectionReasonEnum.SemiFinished };
+    }
+
     if (!place.available) {
       return { reason: OfferRejectionReasonEnum.Unavailable };
     }
 
     if (item.priceValue === null) {
       return { reason: OfferRejectionReasonEnum.NoPrice };
+    }
+
+    const delivery = place.deliveryInfo;
+
+    if (
+      delivery !== null &&
+      item.priceValue < (delivery.minimalOrderCost ?? 0)
+    ) {
+      return { reason: OfferRejectionReasonEnum.BelowMinimalOrder };
     }
 
     if (this.hasAnomalousPrice(item)) {
@@ -291,7 +267,7 @@ export class OfferSelectionTool implements IOfferSelectionTool {
       return { reason: OfferRejectionReasonEnum.AnomalousWeight };
     }
 
-    if (this.requiresWeight(strategy) && item.weightGrams === null) {
+    if (item.weightGrams === null) {
       return { reason: OfferRejectionReasonEnum.NoWeight };
     }
 
@@ -328,7 +304,6 @@ export class OfferSelectionTool implements IOfferSelectionTool {
         place,
         item,
         metrics: this.buildMetrics(place, item, item.priceValue, total),
-        relevance: relevance.factor,
         relevanceKind: relevance.kind,
       },
     };
@@ -358,8 +333,17 @@ export class OfferSelectionTool implements IOfferSelectionTool {
     );
   }
 
-  private requiresWeight(strategy: OfferSelectionStrategyEnum): boolean {
-    return true;
+  private isSemiFinished(item: IYandexFoodSearchItem): boolean {
+    const words = [
+      ...normalizeText(item.title).split(" "),
+      ...item.categoryNames.flatMap((category) =>
+        normalizeText(category).split(" "),
+      ),
+    ];
+
+    return words.some((word) =>
+      SEMI_FINISHED_MARKERS.some((marker) => word.startsWith(marker)),
+    );
   }
 
   private getQueryTokens(query: string): string[] {
@@ -409,18 +393,18 @@ export class OfferSelectionTool implements IOfferSelectionTool {
     }
 
     if (hasCategoryOnly) {
-      return { factor: 0.9, kind: "category-only" };
+      return { kind: "category-only" };
     }
 
     if (hasPrefixOnly) {
-      return { factor: 1, kind: "title-prefix" };
+      return { kind: "title-prefix" };
     }
 
     if (anyInCategory) {
-      return { factor: 1, kind: "title-and-category" };
+      return { kind: "title-and-category" };
     }
 
-    return { factor: 1, kind: "title-only" };
+    return { kind: "title-only" };
   }
 
   private titleMatchKind(
@@ -449,13 +433,8 @@ export class OfferSelectionTool implements IOfferSelectionTool {
       return true;
     }
 
-    const tailMax =
-      token.length === MIN_TOKEN_LENGTH
-        ? SHORT_TOKEN_TAIL_MAX
-        : INFLECTION_TAIL_MAX;
-
     if (word.startsWith(token)) {
-      return word.length - token.length <= tailMax;
+      return word.length - token.length <= INFLECTION_TAIL_MAX;
     }
 
     return token.length > MIN_TOKEN_LENGTH && word.endsWith(token);
@@ -478,7 +457,7 @@ export class OfferSelectionTool implements IOfferSelectionTool {
     if (token.length === MIN_TOKEN_LENGTH) {
       return (
         word.startsWith(token) &&
-        word.length - token.length <= SHORT_TOKEN_TAIL_MAX
+        word.length - token.length <= INFLECTION_TAIL_MAX
       );
     }
 
@@ -547,7 +526,8 @@ export class OfferSelectionTool implements IOfferSelectionTool {
         categoryNames: item.categoryNames,
         priceValue: item.priceValue,
         weightGrams: item.weightGrams,
-        relevance: relevance?.factor ?? null,
+        relevance:
+          relevance === null ? null : this.relevanceRank(relevance.kind),
         reason,
       });
     }
@@ -567,14 +547,14 @@ export class OfferSelectionTool implements IOfferSelectionTool {
       return false;
     }
 
-    const proteins = nutrition.per100g.proteins;
+    const { proteins, calories } = nutrition.per100g;
 
-    if (proteins === null || proteins <= 0) {
+    if (proteins === null || proteins < MIN_PROTEIN_PER_100G) {
       return false;
     }
 
     return strategy === OfferSelectionStrategyEnum.ProteinLight
-      ? nutrition.per100g.calories !== null
+      ? calories !== null && calories > 0
       : true;
   }
 
@@ -664,14 +644,9 @@ export class OfferSelectionTool implements IOfferSelectionTool {
   ): IOfferSelectionMetrics {
     const nutrition = item.nutrition;
     const portion = this.calculatePortionNutrients(item);
-    const scoringPrice =
-      item.oldPriceValue !== null && item.oldPriceValue > price
-        ? item.oldPriceValue
-        : price;
 
     return {
       price,
-      scoringPrice,
       oldPrice: item.oldPriceValue,
       discountPercent: this.getDiscountPercent(price, item.oldPriceValue),
       totalPrice: total.totalPrice,
@@ -733,141 +708,40 @@ export class OfferSelectionTool implements IOfferSelectionTool {
     candidates: ICandidateData[],
     strategy: OfferSelectionStrategyEnum,
   ): IScoredCandidate[] {
-    const values: INormalizationValues = {
-      proteinPortions: this.collectValues(candidates, "proteinsPortion"),
-      caloriePortions: this.collectValues(candidates, "caloriesPortion"),
-      weights: this.collectValues(candidates, "weightGrams"),
-      prices: this.collectValues(candidates, "totalPrice"),
-    };
-
     return candidates.map((candidate) => {
-      const base = this.calculateBase(candidate, strategy, values);
+      const base = this.calculateBase(candidate, strategy);
 
       return {
         ...candidate,
         base,
-        score: this.buildScore(candidate, base, strategy, values.prices),
+        score: { base },
       };
-    });
-  }
-
-  private collectValues(
-    candidates: ICandidateData[],
-    field: keyof IOfferSelectionMetrics,
-  ): number[] {
-    return candidates.flatMap((candidate) => {
-      const value = candidate.metrics[field];
-
-      return typeof value === "number" ? [value] : [];
     });
   }
 
   private calculateBase(
     candidate: ICandidateData,
     strategy: OfferSelectionStrategyEnum,
-    values: INormalizationValues,
   ): number {
     switch (strategy) {
       case OfferSelectionStrategyEnum.BestValue:
-        return candidate.metrics.weightGrams === null
-          ? 0
-          : candidate.metrics.weightGrams / candidate.metrics.totalPrice;
+        return (
+          (candidate.metrics.weightGrams ?? 0) / candidate.metrics.totalPrice
+        );
       case OfferSelectionStrategyEnum.ProteinLight:
         return (
-          this.normalize(
-            candidate.metrics.proteinsPortion ?? 0,
-            values.proteinPortions,
-          ) +
-          (1 -
-            this.normalize(
-              candidate.metrics.caloriesPortion ?? 0,
-              values.caloriePortions,
-            ))
+          (candidate.metrics.proteins100 ?? 0) /
+          (candidate.metrics.calories100 ?? 1) /
+          candidate.metrics.totalPrice
         );
       case OfferSelectionStrategyEnum.ProteinValue:
         return (
-          this.normalize(
-            candidate.metrics.proteinsPortion ?? 0,
-            values.proteinPortions,
-          ) +
-          this.normalize(candidate.metrics.weightGrams ?? 0, values.weights) +
-          (1 - this.normalize(candidate.metrics.totalPrice, values.prices))
+          (candidate.metrics.proteinsPortion ?? 0) /
+          candidate.metrics.totalPrice
         );
       default:
         return 0;
     }
-  }
-
-  private normalize(value: number, values: number[]): number {
-    if (values.length === 0) {
-      return 0.5;
-    }
-
-    const min = Math.min(...values);
-    const max = Math.max(...values);
-
-    return max === min ? 0.5 : (value - min) / (max - min);
-  }
-
-  private buildScore(
-    candidate: ICandidateData,
-    base: number,
-    strategy: OfferSelectionStrategyEnum,
-    prices: number[],
-  ): IOfferSelectionScore {
-    const discount =
-      Math.min(
-        candidate.metrics.discountPercent / DISCOUNT_SATURATION_PERCENT,
-        1,
-      ) * DISCOUNT_WEIGHT;
-    const rating = this.calculateRatingFactor(candidate.metrics);
-    const time = this.calculateTimeFactor(candidate.metrics.deliveryMinutes);
-    const price =
-      strategy === OfferSelectionStrategyEnum.ProteinLight
-        ? (1 - this.normalize(candidate.metrics.totalPrice, prices)) *
-          PRICE_WEIGHT
-        : 0;
-    const estimated =
-      strategy !== OfferSelectionStrategyEnum.BestValue &&
-      candidate.item.nutrition?.isEstimated === true
-        ? ESTIMATED_FACTOR
-        : 1;
-
-    return {
-      base,
-      relevance: candidate.relevance,
-      discount,
-      rating,
-      time,
-      price,
-      estimated,
-      final:
-        base *
-        (1 + discount + rating - time + price) *
-        estimated *
-        candidate.relevance,
-    };
-  }
-
-  private calculateRatingFactor(metrics: IOfferSelectionMetrics): number {
-    return metrics.rating === null ||
-      metrics.ratingCount === null ||
-      metrics.ratingCount < MIN_RATING_COUNT
-      ? 0
-      : ((metrics.rating - RATING_NEUTRAL) / RATING_RANGE) * RATING_WEIGHT;
-  }
-
-  private calculateTimeFactor(minutes: number | null): number {
-    if (minutes === null) {
-      return 0;
-    }
-
-    const ratio = Math.min(
-      Math.max((minutes - TIME_MIN_MINUTES) / TIME_RANGE_MINUTES, 0),
-      1,
-    );
-
-    return ratio * TIME_WEIGHT;
   }
 
   private relevanceRank(kind: TRelevanceKind): number {
@@ -899,13 +773,7 @@ export class OfferSelectionTool implements IOfferSelectionTool {
       return byRelevance;
     }
 
-    const byFinal = right.score.final - left.score.final;
-
-    if (byFinal !== 0) {
-      return byFinal;
-    }
-
-    const byBase = right.base - left.base;
+    const byBase = right.score.base - left.score.base;
 
     if (byBase !== 0) {
       return byBase;
@@ -973,11 +841,7 @@ export class OfferSelectionTool implements IOfferSelectionTool {
     }
   }
 
-  private toSelectedOffer(
-    candidate: IScoredCandidate,
-    strategy: OfferSelectionStrategyEnum,
-    match: "relevant" | "weak",
-  ): ISelectedOffer {
+  private toSelectedOffer(candidate: IScoredCandidate): ISelectedOffer {
     const { items: _items, ...placeWithoutItems } = candidate.place;
 
     return {
@@ -985,70 +849,6 @@ export class OfferSelectionTool implements IOfferSelectionTool {
       item: candidate.item,
       metrics: candidate.metrics,
       score: candidate.score,
-      match,
-      reasons: this.buildReasons(strategy, candidate, candidate.score),
     };
-  }
-
-  private buildReasons(
-    strategy: OfferSelectionStrategyEnum,
-    candidate: ICandidateData,
-    score: IOfferSelectionScore,
-  ): string[] {
-    const metrics = candidate.metrics;
-    const weight =
-      metrics.weightGrams === null ? "—" : `${metrics.weightGrams} г`;
-    const price = `${metrics.totalPrice} ₽`;
-    const proteins =
-      metrics.proteinsPortion === null ? "—" : `${metrics.proteinsPortion} г`;
-    const calories =
-      metrics.caloriesPortion === null ? "—" : `${metrics.caloriesPortion} ккал`;
-    const reasons: string[] = [];
-
-    switch (strategy) {
-      case OfferSelectionStrategyEnum.BestValue:
-        reasons.push(`${weight} за ${price} — ${score.base.toFixed(2)} г/₽`);
-        break;
-      case OfferSelectionStrategyEnum.ProteinLight:
-        reasons.push(`${proteins} белка и ${calories} на порцию`);
-        break;
-      case OfferSelectionStrategyEnum.ProteinValue:
-        reasons.push(`${proteins} белка на порцию, ${weight}, ${price}`);
-        break;
-    }
-
-    if (metrics.discountPercent > 0) {
-      reasons.push(`скидка ${metrics.discountPercent.toFixed(0)}%`);
-    }
-
-    if (candidate.relevance < 1) {
-      reasons.push("совпадение по категории");
-    }
-
-    if (candidate.relevanceKind === "title-prefix") {
-      reasons.push("совпадение по названию неточное (по началу слова)");
-    }
-
-    if (candidate.relevanceKind === "weak") {
-      reasons.push("совпадение только по поисковой выдаче");
-    }
-
-    if (metrics.totalPrice !== metrics.price) {
-      reasons.push(`с доставкой ${metrics.totalPrice} ₽`);
-    }
-
-    if (metrics.rating !== null) {
-      reasons.push(`рейтинг ${metrics.rating} (${metrics.ratingCount ?? 0})`);
-    }
-
-    if (metrics.deliveryMinutes !== null) {
-      reasons.push(`доставка ${Math.round(metrics.deliveryMinutes)} мин`);
-    }
-
-    if (score.estimated < 1) {
-      reasons.push("КБЖУ приблизительные");
-    }
-
-    return reasons;
   }
 }

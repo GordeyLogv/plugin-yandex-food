@@ -11,6 +11,4 @@ export interface ISelectedOffer {
   item: IYandexFoodSearchItem;
   metrics: IOfferSelectionMetrics;
   score: IOfferSelectionScore;
-  match: "relevant" | "weak";
-  reasons: string[];
 }
