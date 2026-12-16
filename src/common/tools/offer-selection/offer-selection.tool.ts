@@ -6,6 +6,7 @@ import {
 } from "../../enums";
 
 import type {
+  IOfferSelectionDebug,
   IOfferSelectionMetrics,
   IOfferSelectionResult,
   IOfferSelectionScore,
@@ -17,6 +18,8 @@ import type {
   IYandexFoodSearchPlace,
 } from "../../interfaces";
 
+const DEBUG_ENV = "OFFER_SELECTION_DEBUG";
+const MAX_DEBUG_SAMPLES = 10;
 const MIN_RATING_COUNT = 20;
 const DISCOUNT_SATURATION_PERCENT = 40;
 const DISCOUNT_WEIGHT = 0.2;
@@ -90,6 +93,7 @@ export class OfferSelectionTool implements IOfferSelectionTool {
     const byReason: Partial<Record<OfferRejectionReasonEnum, number>> = {};
     const candidates: ICandidateData[] = [];
     const tokens = this.getQueryTokens(query);
+    const debug = this.createDebug();
     let offers = 0;
 
     for (const place of places) {
@@ -99,6 +103,17 @@ export class OfferSelectionTool implements IOfferSelectionTool {
 
         if ("reason" in result) {
           byReason[result.reason] = (byReason[result.reason] ?? 0) + 1;
+
+          if (debug !== null) {
+            this.addRejectionToDebug(
+              debug,
+              place,
+              item,
+              result.reason,
+              tokens,
+            );
+          }
+
           continue;
         }
 
@@ -114,6 +129,7 @@ export class OfferSelectionTool implements IOfferSelectionTool {
         total: offers - candidates.length,
         byReason,
       },
+      ...(debug === null ? {} : { debug }),
     };
 
     if (candidates.length === 0) {
@@ -198,21 +214,85 @@ export class OfferSelectionTool implements IOfferSelectionTool {
     item: IYandexFoodSearchItem,
     tokens: string[],
   ): boolean {
-    if (tokens.length === 0) {
-      return true;
-    }
+    return tokens.length === 0
+      ? true
+      : this.matchesTitle(item, tokens) && this.matchesCategory(item, tokens);
+  }
 
+  private matchesTitle(
+    item: IYandexFoodSearchItem,
+    tokens: string[],
+  ): boolean {
     const title = normalizeText(item.title);
-    const titleMatches = tokens.some((token) =>
-      title.includes(createStem(token)),
-    );
-    const categoryMatches = item.categoryNames.some((category) => {
+
+    return tokens.some((token) => title.includes(createStem(token)));
+  }
+
+  private matchesCategory(
+    item: IYandexFoodSearchItem,
+    tokens: string[],
+  ): boolean {
+    return item.categoryNames.some((category) => {
       const normalized = normalizeText(category);
 
       return tokens.some((token) => normalized.includes(createStem(token)));
     });
+  }
 
-    return titleMatches && categoryMatches;
+  private createDebug(): IOfferSelectionDebug | null {
+    return process.env[DEBUG_ENV] === "1"
+      ? {
+          rejectedByCategory: {},
+          relevance: {
+            titleMatchedCategoryMissed: 0,
+            titleMissedCategoryMatched: 0,
+            bothMissed: 0,
+          },
+          samples: [],
+        }
+      : null;
+  }
+
+  private addRejectionToDebug(
+    debug: IOfferSelectionDebug,
+    place: IYandexFoodSearchPlace,
+    item: IYandexFoodSearchItem,
+    reason: OfferRejectionReasonEnum,
+    tokens: string[],
+  ): void {
+    const categoryKey =
+      item.categoryNames.length === 0
+        ? "(без категории)"
+        : item.categoryNames.join(" | ");
+    const byCategory = debug.rejectedByCategory[categoryKey] ?? {};
+
+    byCategory[reason] = (byCategory[reason] ?? 0) + 1;
+    debug.rejectedByCategory[categoryKey] = byCategory;
+
+    if (reason === OfferRejectionReasonEnum.NotRelevant) {
+      const titleMatches = this.matchesTitle(item, tokens);
+      const categoryMatches = this.matchesCategory(item, tokens);
+
+      if (titleMatches && !categoryMatches) {
+        debug.relevance.titleMatchedCategoryMissed += 1;
+      } else if (!titleMatches && categoryMatches) {
+        debug.relevance.titleMissedCategoryMatched += 1;
+      } else if (!titleMatches && !categoryMatches) {
+        debug.relevance.bothMissed += 1;
+      }
+    }
+
+    if (debug.samples.length < MAX_DEBUG_SAMPLES) {
+      debug.samples.push({
+        placeSlug: place.slug,
+        placeTitle: place.title,
+        title: item.title,
+        categoryNames: item.categoryNames,
+        priceValue: item.priceValue,
+        weightGrams: item.weightGrams,
+        reason,
+      });
+    }
   }
 
   private requiresNutrition(strategy: OfferSelectionStrategyEnum): boolean {

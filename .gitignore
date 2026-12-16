@@ -6,3 +6,5 @@ package-lock.json
 handoff
 
 docs
+docs/learning
+docs/project/offer-selection.md
