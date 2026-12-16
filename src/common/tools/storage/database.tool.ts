@@ -7,6 +7,16 @@ import type { IDatabaseTool } from "../../interfaces";
 @injectable()
 export class DatabaseTool implements IDatabaseTool {
   public open(databasePath: string): DatabaseSync {
-    return new DatabaseSync(databasePath);
+    const database = new DatabaseSync(databasePath);
+
+    try {
+      database.exec("PRAGMA busy_timeout = 5000");
+      database.exec("PRAGMA journal_mode = WAL");
+    } catch (error) {
+      database.close();
+      throw error;
+    }
+
+    return database;
   }
 }

@@ -21,7 +21,8 @@
 | `https://suggest-multi.yandex.net/eats-suggest` | GET    | Подсказки поиска                                           | ✅     | 2026-12-14 | [search.md](search.md) |
 | `/eats/v1/full-text-search/v1/search`           | POST   | Выдача поиска (заведения и блюда)                          | ✅     | 2026-12-14 | [search.md](search.md) |
 | `/eats/v1/eats-catalog/v2/brand/place`          | GET    | Карточка заведения, маппинг brand_slug → placeSlug         | ✅     | 2026-12-14 | [search.md](search.md) |
-| `/api/v2/menu/retrieve/{placeSlug}`             | GET    | Полное меню заведения                                      | ✅     | 2026-12-14 | [search.md](search.md) |
+| `/api/v2/menu/retrieve/{placeSlug}`             | GET    | Меню заведения; у магазинов пусто                        | ⚠️     | 2026-12-16 | [search.md](search.md) |
+| `/api/v2/menu/goods`                            | POST   | Меню магазина                                             | ✅     | 2026-12-16 | [search.md](search.md) |
 | `/eats/v1/persuggest/v1/suggest`                | POST   | Текст адреса → координаты (`results[i].position=[lon,lat]`), без auth  | ✅     | 2026-12-15 | [geocoding.md](geocoding.md) |
 | `/eats/v1/persuggest/v1/finalsuggest`           | POST   | Финализация подсказки: уточнённые координаты + city/street/house      | ✅     | 2026-12-15 | [geocoding.md](geocoding.md) |
 | `/eats/v1/persuggest/v1/zerosuggest`            | POST   | Пустой ввод: сохранённые адреса с `place_type`/тегом `userplace_home` | ✅     | 2026-12-15 | [geocoding.md](geocoding.md) |

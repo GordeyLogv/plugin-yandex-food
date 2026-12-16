@@ -1,7 +1,8 @@
-import { injectable } from "inversify";
+import { inject, injectable } from "inversify";
 import type { Page } from "playwright";
 
 import type {
+  IRetryTool,
   IYandexFoodCoordinates,
   IYandexFoodSearchAdapter,
   IYandexFoodSearchItem,
@@ -9,11 +10,15 @@ import type {
 } from "../../../../common/interfaces";
 
 import { parseRubles, parseWeightGrams } from "../../../../common/helpers";
+import { TOKENS } from "../../../../di/tokens.js";
 
 // Поиск: пагинация по pagination.context.
 // Маршрут и схема ответа: .agents/docs/network/search.md
 const SEARCH_URL =
   "https://eda.yandex.ru/eats/v1/full-text-search/v1/search";
+const MAX_PAGES = 15;
+const MAX_OFFERS = 4_000;
+const REQUEST_TIMEOUT_MS = 60_000;
 
 interface ISearchItemResponse {
   id?: string | number;
@@ -53,8 +58,20 @@ interface ISearchResponse {
   pagination?: { context?: string };
 }
 
+class HttpStatusError extends Error {
+  constructor(public readonly status: number) {
+    super(`Поиск Яндекс Еды вернул HTTP ${status}`);
+    this.name = "HttpStatusError";
+  }
+}
+
 @injectable()
 export class YandexFoodSearchAdapter implements IYandexFoodSearchAdapter {
+  constructor(
+    @inject(TOKENS.RetryTool)
+    private readonly retryTool: IRetryTool,
+  ) {}
+
   async execute(
     page: Page,
     query: string,
@@ -71,28 +88,22 @@ export class YandexFoodSearchAdapter implements IYandexFoodSearchAdapter {
     const places: IYandexFoodSearchPlace[] = [];
     const seen = new Set<string>();
     let context: string | undefined;
+    let pages = 0;
+    let offers = 0;
 
-    while (true) {
-      const response = await page.request.post(SEARCH_URL, {
-        data: {
-          text: query,
-          filters: [],
-          location: {
-            longitude: coordinates.longitude,
-            latitude: coordinates.latitude,
-          },
-          ...(context === undefined ? {} : { pagination: { context } }),
-        },
-        failOnStatusCode: false,
-      });
-      const status = response.status();
+    while (pages < MAX_PAGES) {
+      const payload = await this.retryTool.execute(
+        () => this.requestPage(page, query, coordinates, context),
+        (error) => this.isRetryable(error),
+      );
+      const extracted = this.extractPlaces(payload);
 
-      if (status < 200 || status >= 300) {
-        throw new Error(`Поиск Яндекс Еды вернул HTTP ${status}`);
-      }
-
-      const payload = (await response.json()) as ISearchResponse;
-      places.push(...this.extractPlaces(payload));
+      places.push(...extracted);
+      offers += extracted.reduce(
+        (total, place) => total + place.items.length,
+        0,
+      );
+      pages += 1;
 
       const next = payload.pagination?.context;
 
@@ -102,9 +113,47 @@ export class YandexFoodSearchAdapter implements IYandexFoodSearchAdapter {
 
       seen.add(next);
       context = next;
+
+      if (offers >= MAX_OFFERS) {
+        break;
+      }
     }
 
     return places;
+  }
+
+  private async requestPage(
+    page: Page,
+    query: string,
+    coordinates: IYandexFoodCoordinates,
+    context?: string,
+  ): Promise<ISearchResponse> {
+    const response = await page.request.post(SEARCH_URL, {
+      data: {
+        text: query,
+        filters: [],
+        location: {
+          longitude: coordinates.longitude,
+          latitude: coordinates.latitude,
+        },
+        ...(context === undefined ? {} : { pagination: { context } }),
+      },
+      timeout: REQUEST_TIMEOUT_MS,
+      failOnStatusCode: false,
+    });
+    const status = response.status();
+
+    if (status < 200 || status >= 300) {
+      throw new HttpStatusError(status);
+    }
+
+    return (await response.json()) as ISearchResponse;
+  }
+
+  private isRetryable(error: unknown): boolean {
+    return error instanceof HttpStatusError
+      ? error.status === 429 || error.status >= 500
+      : true;
   }
 
   private extractPlaces(payload: ISearchResponse): IYandexFoodSearchPlace[] {

@@ -27,6 +27,8 @@
 Ответ — layout: `header.text`, `blocks[]` типа `filters` и `places`,
 `currency`, `pagination.context` (курсор следующей страницы, absent → последняя).
 `blocks[type=places].payload` — объект с ключами "0".."19" (по 20 на страницу).
+В части ответов `payload` приходит массивом, а не объектом — это расхождение
+наблюдалось в research 2026-12-16; клиент должен поддерживать обе формы.
 
 Item заведения:
 - `slug` — placeSlug; `brand.slug` — brand-slug URL `/r/<brand_slug>`;
@@ -69,11 +71,22 @@ placeSlug: `payload.foundPlace.place.slug` (подтверждено: mr_livanec
 мусор — КБЖУ есть). DeviceId можно генерировать самому; навигация на сайт не
 нужна — сервер `eda_web` не выдаёт.
 
-Ответ: `payload.categories[]`: `{ name, available, dynamicId, items_count, items[] }`.
+Ответ: `payload.categories[]` — реальные категории меню:
+`{ id: number, name, available, categories[] (вложенные подкатегории), items[], items_count }`.
+`dynamicId` у реальной категории нет. Синтетическая секция имеет вид
+`{ dynamicId: "for_you", name, items[], items_count }` и не имеет `id`.
 Item: `id`(number!), `name`, `description`, `price`(number), `decimalPrice`(string),
 `weight`("260 г"), `measure:{value, measure_unit}`, `available`, `inStock`,
 `picture:{uri, ratio, avatarnica_identity}`, `publicId`(uuid), `adult`,
 `optionsGroups[]`, `promoTypes[]`, `badges[]`, `menu_feedback_rating.text`("100% (14)").
+
+`items[].parent_category_id` — строка, равная `String(category.id)` реальной
+категории меню, в которой лежит блюдо (не `dynamicId`). Подтверждено 6/6
+сопоставлений по `publicId` (2026-12-16).
+
+У магазинов `GET /api/v2/menu/retrieve/{placeSlug}` возвращает пустое меню, а
+`items[].parent_category_id` в выдаче поиска равен `""`. Меню магазина
+запрашивается отдельно: `POST /api/v2/menu/goods`.
 
 КБЖУ: `nutrients_detailed: { calories|proteins|fats|carbohydrates:
 { name, value (строка), unit }, description: { value } }` — значения на 100 г,

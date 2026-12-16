@@ -96,6 +96,15 @@ export class EnrichmentPipeline implements IEnrichmentPipeline {
       return this.emptyEnrichment();
     }
 
+    if (place.items.length === 0 || !place.available) {
+      return this.emptyEnrichment();
+    }
+
+    const wantedPublicIds = new Set(
+      place.items.flatMap((item) =>
+        item.publicId === null ? [] : [item.publicId],
+      ),
+    );
     const cardAttempt =
       place.brandSlug === null
         ? null
@@ -125,7 +134,7 @@ export class EnrichmentPipeline implements IEnrichmentPipeline {
     const nutritionByPublicId = new Map<string, IYandexFoodMenuNutritionItem>();
 
     for (const item of menu) {
-      if (item.publicId !== null) {
+      if (item.publicId !== null && wantedPublicIds.has(item.publicId)) {
         const existing = nutritionByPublicId.get(item.publicId);
 
         nutritionByPublicId.set(

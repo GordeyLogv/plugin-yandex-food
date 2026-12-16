@@ -7,13 +7,15 @@ export interface IOfferSelectionDebugSample {
   categoryNames: string[];
   priceValue: number | null;
   weightGrams: number | null;
+  relevance: number | null;
   reason: OfferRejectionReasonEnum;
 }
 
 export interface IOfferSelectionDebugRelevance {
-  titleMatchedCategoryMissed: number;
-  titleMissedCategoryMatched: number;
-  bothMissed: number;
+  titleAndCategory: number;
+  titleOnly: number;
+  categoryOnly: number;
+  none: number;
 }
 
 export interface IOfferSelectionDebug {

@@ -1,5 +1,6 @@
 export interface IOfferSelectionScore {
   base: number;
+  relevance: number;
   discount: number;
   rating: number;
   time: number;
