@@ -36,4 +36,5 @@ export interface IOfferSelectionStats {
     byReason: Partial<Record<OfferRejectionReasonEnum, number>>;
   };
   debug?: IOfferSelectionDebug;
+  fallback?: boolean;
 }

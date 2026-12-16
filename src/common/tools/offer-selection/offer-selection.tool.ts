@@ -37,8 +37,11 @@ const MAX_PROTEIN_GRAMS = 35;
 const MAX_CALORIES_PER_100G = 600;
 const MIN_TOKEN_LENGTH = 3;
 const STEM_LENGTH = 4;
+const SHORT_TOKEN_TAIL_MAX = 2;
 const MAX_ANOMALOUS_DISCOUNT_PERCENT = 90;
 const MIN_ANOMALOUS_PRICE = 50;
+const MIN_PLAUSIBLE_WEIGHT_GRAMS = 5;
+const MAX_PLAUSIBLE_WEIGHT_GRAMS = 10_000;
 
 const STOP_WORDS = new Set([
   "без",
@@ -103,7 +106,11 @@ function createStem(token: string): string {
   return token.length >= STEM_LENGTH ? token.slice(0, STEM_LENGTH) : token;
 }
 
-type TRelevanceKind = "title-only" | "category-only" | "title-and-category";
+type TRelevanceKind =
+  | "title-only"
+  | "category-only"
+  | "title-and-category"
+  | "weak";
 
 interface IRelevanceResult {
   factor: number;
@@ -138,6 +145,13 @@ interface ICandidateRejected {
 
 type TCandidateResult = ICandidateAccepted | ICandidateRejected;
 
+interface IPassResult {
+  offers: number;
+  byReason: Partial<Record<OfferRejectionReasonEnum, number>>;
+  candidates: ICandidateData[];
+  debug: IOfferSelectionDebug | null;
+}
+
 interface INormalizationValues {
   proteins: number[];
   calories: number[];
@@ -152,19 +166,43 @@ export class OfferSelectionTool implements IOfferSelectionTool {
     strategy: OfferSelectionStrategyEnum,
     query: string,
   ): IOfferSelectionResult {
+    const tokens = this.getQueryTokens(query);
+    const strict = this.collectCandidates(places, strategy, tokens, false);
+
+    if (strict.candidates.length > 0) {
+      return this.finish(places.length, strict, strategy, "relevant", false);
+    }
+
+    const weak = this.collectCandidates(places, strategy, tokens, true);
+
+    if (weak.debug !== null && strict.debug !== null) {
+      weak.debug.relevance = strict.debug.relevance;
+    }
+
+    return this.finish(places.length, weak, strategy, "weak", true);
+  }
+
+  private collectCandidates(
+    places: IYandexFoodSearchPlace[],
+    strategy: OfferSelectionStrategyEnum,
+    tokens: string[],
+    allowWeak: boolean,
+  ): IPassResult {
     const byReason: Partial<Record<OfferRejectionReasonEnum, number>> = {};
     const candidates: ICandidateData[] = [];
-    const tokens = this.getQueryTokens(query);
     const debug = this.createDebug();
     let offers = 0;
 
     for (const place of places) {
       for (const item of place.items) {
         offers += 1;
-        const relevance = this.getRelevance(item, tokens);
+        const strictRelevance = this.getRelevance(item, tokens);
+        const relevance: IRelevanceResult | null =
+          strictRelevance ??
+          (allowWeak ? { factor: 1, kind: "weak" } : null);
 
-        if (debug !== null) {
-          this.countDebugRelevance(debug, relevance);
+        if (!allowWeak && debug !== null) {
+          this.countDebugRelevance(debug, strictRelevance);
         }
 
         const result = this.buildCandidate(place, item, strategy, relevance);
@@ -189,26 +227,37 @@ export class OfferSelectionTool implements IOfferSelectionTool {
       }
     }
 
+    return { offers, byReason, candidates, debug };
+  }
+
+  private finish(
+    placesCount: number,
+    pass: IPassResult,
+    strategy: OfferSelectionStrategyEnum,
+    match: "relevant" | "weak",
+    fallback: boolean,
+  ): IOfferSelectionResult {
     const stats: IOfferSelectionStats = {
-      places: places.length,
-      offers,
-      considered: candidates.length,
+      places: placesCount,
+      offers: pass.offers,
+      considered: pass.candidates.length,
       rejected: {
-        total: offers - candidates.length,
-        byReason,
+        total: pass.offers - pass.candidates.length,
+        byReason: pass.byReason,
       },
-      ...(debug === null ? {} : { debug }),
+      ...(pass.debug === null ? {} : { debug: pass.debug }),
+      ...(fallback ? { fallback: true } : {}),
     };
 
-    if (candidates.length === 0) {
+    if (pass.candidates.length === 0) {
       return { selection: null, stats };
     }
 
-    const scored = this.scoreCandidates(candidates, strategy);
+    const scored = this.scoreCandidates(pass.candidates, strategy);
     scored.sort((left, right) => this.compare(left, right, strategy));
 
     return {
-      selection: this.toSelectedOffer(scored[0], strategy),
+      selection: this.toSelectedOffer(scored[0], strategy, match),
       stats,
     };
   }
@@ -237,8 +286,12 @@ export class OfferSelectionTool implements IOfferSelectionTool {
       return { reason: OfferRejectionReasonEnum.BelowMinimalOrder };
     }
 
-    if (this.hasAnomalousPrice(item, strategy)) {
+    if (this.hasAnomalousPrice(item)) {
       return { reason: OfferRejectionReasonEnum.AnomalousPrice };
+    }
+
+    if (this.hasAnomalousWeight(item)) {
+      return { reason: OfferRejectionReasonEnum.AnomalousWeight };
     }
 
     if (this.requiresWeight(strategy) && item.weightGrams === null) {
@@ -276,14 +329,8 @@ export class OfferSelectionTool implements IOfferSelectionTool {
     };
   }
 
-  private hasAnomalousPrice(
-    item: IYandexFoodSearchItem,
-    strategy: OfferSelectionStrategyEnum,
-  ): boolean {
-    if (
-      strategy !== OfferSelectionStrategyEnum.BestValue ||
-      item.priceValue === null
-    ) {
+  private hasAnomalousPrice(item: IYandexFoodSearchItem): boolean {
+    if (item.priceValue === null) {
       return false;
     }
 
@@ -295,6 +342,14 @@ export class OfferSelectionTool implements IOfferSelectionTool {
     return (
       discountPercent > MAX_ANOMALOUS_DISCOUNT_PERCENT ||
       (item.oldPriceValue === null && item.priceValue < MIN_ANOMALOUS_PRICE)
+    );
+  }
+
+  private hasAnomalousWeight(item: IYandexFoodSearchItem): boolean {
+    return (
+      item.weightGrams !== null &&
+      (item.weightGrams < MIN_PLAUSIBLE_WEIGHT_GRAMS ||
+        item.weightGrams > MAX_PLAUSIBLE_WEIGHT_GRAMS)
     );
   }
 
@@ -310,8 +365,7 @@ export class OfferSelectionTool implements IOfferSelectionTool {
           token.length >= MIN_TOKEN_LENGTH &&
           !/^\d+$/.test(token) &&
           !STOP_WORDS.has(token),
-      )
-      .map((token) => createStem(token));
+      );
 
     return [...new Set(tokens)];
   }
@@ -372,9 +426,18 @@ export class OfferSelectionTool implements IOfferSelectionTool {
   }
 
   private matchesText(text: string, token: string): boolean {
-    return token.length === MIN_TOKEN_LENGTH
-      ? text.split(" ").includes(token)
-      : text.includes(token);
+    return text.split(" ").some((word) => this.matchesWord(word, token));
+  }
+
+  private matchesWord(word: string, token: string): boolean {
+    if (token.length === MIN_TOKEN_LENGTH) {
+      return (
+        word.startsWith(token) &&
+        word.length - token.length <= SHORT_TOKEN_TAIL_MAX
+      );
+    }
+
+    return word.startsWith(createStem(token)) || word.endsWith(token);
   }
 
   private createDebug(): IOfferSelectionDebug | null {
@@ -722,11 +785,33 @@ export class OfferSelectionTool implements IOfferSelectionTool {
     return ratio * TIME_WEIGHT;
   }
 
+  private relevanceRank(kind: TRelevanceKind): number {
+    switch (kind) {
+      case "title-and-category":
+      case "title-only":
+        return 2;
+      case "category-only":
+        return 1;
+      case "weak":
+        return 0;
+      default:
+        return 0;
+    }
+  }
+
   private compare(
     left: IScoredCandidate,
     right: IScoredCandidate,
     strategy: OfferSelectionStrategyEnum,
   ): number {
+    const byRelevance =
+      this.relevanceRank(right.relevanceKind) -
+      this.relevanceRank(left.relevanceKind);
+
+    if (byRelevance !== 0) {
+      return byRelevance;
+    }
+
     const byFinal = right.score.final - left.score.final;
 
     if (byFinal !== 0) {
@@ -804,6 +889,7 @@ export class OfferSelectionTool implements IOfferSelectionTool {
   private toSelectedOffer(
     candidate: IScoredCandidate,
     strategy: OfferSelectionStrategyEnum,
+    match: "relevant" | "weak",
   ): ISelectedOffer {
     const { items: _items, ...placeWithoutItems } = candidate.place;
 
@@ -812,6 +898,7 @@ export class OfferSelectionTool implements IOfferSelectionTool {
       item: candidate.item,
       metrics: candidate.metrics,
       score: candidate.score,
+      match,
       reasons: this.buildReasons(strategy, candidate, candidate.score),
     };
   }
@@ -849,6 +936,10 @@ export class OfferSelectionTool implements IOfferSelectionTool {
 
     if (candidate.relevance < 1) {
       reasons.push("совпадение по категории");
+    }
+
+    if (candidate.relevanceKind === "weak") {
+      reasons.push("совпадение только по поисковой выдаче");
     }
 
     if (metrics.totalPrice !== metrics.price) {

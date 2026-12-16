@@ -35,7 +35,7 @@ export class SearchService implements ISearchService {
       normalizedRequest.message,
       normalizedRequest.address,
     );
-    const places = await this.enrichmentPipeline.execute(
+    const { places, skipped } = await this.enrichmentPipeline.execute(
       authState.cookies,
       result.coordinates,
       result.places,
@@ -52,6 +52,7 @@ export class SearchService implements ISearchService {
       strategy: normalizedRequest.strategy,
       selection: selectionResult.selection,
       stats: selectionResult.stats,
+      enrichment: { skipped },
     });
   }
 }

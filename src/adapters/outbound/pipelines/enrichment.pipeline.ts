@@ -6,6 +6,8 @@ import type {
   IBrowserCloseAdapter,
   IBrowserCookiesAdapter,
   IEnrichmentPipeline,
+  IEnrichmentResult,
+  IEnrichmentSkipped,
   IQueueTool,
   IYandexFoodCoordinates,
   IYandexFoodMenuAdapter,
@@ -14,6 +16,7 @@ import type {
   IYandexFoodPlaceDelivery,
   IYandexFoodSearchItem,
   IYandexFoodSearchPlace,
+  TEnrichmentSkipReason,
 } from "../../../common/interfaces";
 
 import { mapNutrition } from "../../../common/mappers";
@@ -52,9 +55,12 @@ export class EnrichmentPipeline implements IEnrichmentPipeline {
     cookies: Cookie[],
     coordinates: IYandexFoodCoordinates,
     places: IYandexFoodSearchPlace[],
-  ): Promise<IYandexFoodSearchPlace[]> {
+  ): Promise<IEnrichmentResult> {
     if (places.length === 0) {
-      return [];
+      return {
+        places: [],
+        skipped: { unavailable: 0, noItems: 0, budget: 0, failed: 0 },
+      };
     }
 
     const { browser, page } = await this.browserAdapter.execute();
@@ -76,11 +82,32 @@ export class EnrichmentPipeline implements IEnrichmentPipeline {
         throw new Error("Обогащение не удалось ни для одного заведения");
       }
 
-      return results.map((result, index) =>
-        result.status === "fulfilled"
-          ? this.mergePlace(places[index], result.value)
-          : places[index],
-      );
+      const skipped: IEnrichmentSkipped = {
+        unavailable: 0,
+        noItems: 0,
+        budget: 0,
+        failed: 0,
+      };
+      const merged = results.map((result, index) => {
+        if (result.status === "rejected") {
+          skipped.failed += 1;
+
+          return places[index];
+        }
+
+        if (result.value.skip !== null) {
+          const skipKey =
+            result.value.skip === "no-items"
+              ? "noItems"
+              : result.value.skip;
+
+          skipped[skipKey] += 1;
+        }
+
+        return this.mergePlace(places[index], result.value.enrichment);
+      });
+
+      return { places: merged, skipped };
     } finally {
       await this.browserCloseAdapter.execute(browser);
     }
@@ -91,13 +118,20 @@ export class EnrichmentPipeline implements IEnrichmentPipeline {
     coordinates: IYandexFoodCoordinates,
     place: IYandexFoodSearchPlace,
     deadline: number,
-  ): Promise<IPlaceEnrichment> {
+  ): Promise<{
+    enrichment: IPlaceEnrichment;
+    skip: TEnrichmentSkipReason | null;
+  }> {
     if (Date.now() > deadline) {
-      return this.emptyEnrichment();
+      return { enrichment: this.emptyEnrichment(), skip: "budget" };
     }
 
-    if (place.items.length === 0 || !place.available) {
-      return this.emptyEnrichment();
+    if (place.items.length === 0) {
+      return { enrichment: this.emptyEnrichment(), skip: "no-items" };
+    }
+
+    if (!place.available) {
+      return { enrichment: this.emptyEnrichment(), skip: "unavailable" };
     }
 
     const wantedPublicIds = new Set(
@@ -152,10 +186,13 @@ export class EnrichmentPipeline implements IEnrichmentPipeline {
     }
 
     return {
-      deliveryInfo: card?.delivery ?? null,
-      rating: card?.rating ?? null,
-      ratingCount: card?.ratingCount ?? null,
-      nutritionByPublicId,
+      enrichment: {
+        deliveryInfo: card?.delivery ?? null,
+        rating: card?.rating ?? null,
+        ratingCount: card?.ratingCount ?? null,
+        nutritionByPublicId,
+      },
+      skip: null,
     };
   }
 
