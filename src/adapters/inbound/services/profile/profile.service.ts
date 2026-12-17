@@ -5,6 +5,7 @@ import type {
   IOrderMatchingTool,
   IOrdersPipeline,
   IProfileService,
+  IProfileStatisticsTool,
   ISearchResultRepository,
   ProfileCommandResult,
 } from "../../../../common/interfaces";
@@ -24,28 +25,27 @@ export class ProfileService implements IProfileService {
     private readonly ordersPipeline: IOrdersPipeline,
     @inject(TOKENS.OrderMatchingTool)
     private readonly orderMatchingTool: IOrderMatchingTool,
+    @inject(TOKENS.ProfileStatisticsTool)
+    private readonly profileStatisticsTool: IProfileStatisticsTool,
   ) {}
 
   public async execute(): Promise<ProfileCommandResult> {
     const candidates = await this.searchResultRepository.getInCartOffers();
 
-    if (candidates.length === 0) {
-      return null;
+    if (candidates.length > 0) {
+      const authState =
+        await this.authService.ensureAuthenticated(SessionProvider.YandexFood);
+      const orders = await this.ordersPipeline.execute(authState.cookies);
+      const matches = this.orderMatchingTool.execute(candidates, orders);
+
+      if (matches.length > 0) {
+        await this.searchResultRepository.saveOrderMatches(matches);
+      }
     }
 
-    const authState =
-      await this.authService.ensureAuthenticated(SessionProvider.YandexFood);
-    const orders = await this.ordersPipeline.execute(authState.cookies);
-    const matches = this.orderMatchingTool.execute(candidates, orders);
+    const rows =
+      await this.searchResultRepository.getProfileStatisticsData();
 
-    for (const match of matches) {
-      await this.searchResultRepository.updateStatus(
-        match.searchId,
-        match.position,
-        match.status,
-      );
-    }
-
-    return null;
+    return this.profileStatisticsTool.execute(rows, new Date());
   }
 }

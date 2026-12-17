@@ -3,13 +3,16 @@ import { injectable } from "inversify";
 import type {
   IOrderMatch,
   IOrderMatchingTool,
+  IOrderRecord,
   ISearchInCartOffer,
   IYandexFoodOrder,
   OrderMatchStatus,
 } from "../../interfaces";
 
-const ORDER_DATE_PATTERN =
-  /^(\d{2})\.(\d{2})\.(\d{4}) в (\d{2}):(\d{2})$/;
+interface IResolvedMatch {
+  status: OrderMatchStatus;
+  order: IOrderRecord;
+}
 
 @injectable()
 export class OrderMatchingTool implements IOrderMatchingTool {
@@ -18,15 +21,16 @@ export class OrderMatchingTool implements IOrderMatchingTool {
     orders: IYandexFoodOrder[],
   ): IOrderMatch[] {
     return candidates.flatMap((candidate) => {
-      const status = this.resolveOutcome(candidate, orders);
+      const match = this.resolveOutcome(candidate, orders);
 
-      return status === null
+      return match === null
         ? []
         : [
             {
               searchId: candidate.searchId,
               position: candidate.position,
-              status,
+              status: match.status,
+              order: match.order,
             },
           ];
     });
@@ -35,17 +39,21 @@ export class OrderMatchingTool implements IOrderMatchingTool {
   private resolveOutcome(
     candidate: ISearchInCartOffer,
     orders: IYandexFoodOrder[],
-  ): OrderMatchStatus | null {
+  ): IResolvedMatch | null {
     const addedAt = Date.parse(candidate.addedAt);
-    let canceled = false;
+    let canceled: IResolvedMatch | null = null;
 
     for (const order of orders) {
-      const orderDate = this.parseOrderDate(order.createdAtText);
+      if (order.placedAt === null) {
+        continue;
+      }
+
+      const orderTime = Date.parse(order.placedAt);
 
       if (
         Number.isNaN(addedAt) ||
-        orderDate === null ||
-        orderDate.getTime() < addedAt
+        Number.isNaN(orderTime) ||
+        orderTime < addedAt
       ) {
         continue;
       }
@@ -61,34 +69,36 @@ export class OrderMatchingTool implements IOrderMatchingTool {
       const status = this.classifyStatus(order.statusText);
 
       if (status === "ordered") {
-        return "ordered";
+        return {
+          status,
+          order: this.toOrderRecord(order, order.placedAt),
+        };
       }
 
       if (status === "canceled") {
-        canceled = true;
+        canceled = {
+          status,
+          order: this.toOrderRecord(order, order.placedAt),
+        };
       }
     }
 
-    return canceled ? "canceled" : null;
+    return canceled;
   }
 
-  private parseOrderDate(value: string): Date | null {
-    const match = ORDER_DATE_PATTERN.exec(value);
-
-    if (match === null) {
-      return null;
-    }
-
-    const [, day, month, year, hours, minutes] = match;
-    const date = new Date(
-      Number(year),
-      Number(month) - 1,
-      Number(day),
-      Number(hours),
-      Number(minutes),
-    );
-
-    return Number.isNaN(date.getTime()) ? null : date;
+  private toOrderRecord(
+    order: IYandexFoodOrder,
+    placedAt: string,
+  ): IOrderRecord {
+    return {
+      orderNumber: order.orderNumber,
+      placedAt,
+      totalPrice: order.totalPrice,
+      currencySign: order.currencySign,
+      deliveryAddress: order.deliveryAddress,
+      placeSlug: order.placeSlug,
+      placeTitle: order.placeName,
+    };
   }
 
   private matchesPlace(

@@ -2,6 +2,7 @@ export * from './browser/index.js';
 export * from './cipher/index.js';
 export * from './offer-selection/index.js';
 export * from './order-matching/index.js';
+export * from './profile-statistics/index.js';
 export * from './queue/index.js';
 export * from './retry/index.js';
 export * from './storage/index.js';

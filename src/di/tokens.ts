@@ -33,6 +33,7 @@ export const TOKENS = {
   QueueTool: Symbol.for('QueueTool'),
   OfferSelectionTool: Symbol.for('OfferSelectionTool'),
   OrderMatchingTool: Symbol.for('OrderMatchingTool'),
+  ProfileStatisticsTool: Symbol.for('ProfileStatisticsTool'),
   SearchCompactResultMapper: Symbol.for('SearchCompactResultMapper'),
   Database: Symbol.for('Database'),
   SearchResultRepository: Symbol.for('SearchResultRepository'),

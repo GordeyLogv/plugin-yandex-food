@@ -48,6 +48,8 @@ export class OrdersPipeline implements IOrdersPipeline {
         orders.push({
           ...details,
           placeName: details.placeName ?? item.placeName,
+          totalPrice: item.totalPrice,
+          currencySign: item.currencySign,
         });
       }
 

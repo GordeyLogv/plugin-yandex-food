@@ -3,6 +3,7 @@ import type { Page } from "playwright";
 
 import type {
   IRetryTool,
+  IYandexFoodOrderListItem,
   IYandexFoodOrdersAdapter,
   IYandexFoodOrdersPage,
 } from "../../../../common/interfaces";
@@ -28,6 +29,10 @@ interface IOrderListItemResponse {
   widgets?: {
     general?: {
       name?: unknown;
+      cost_value?: unknown;
+      currency?: {
+        sign?: unknown;
+      };
     };
   };
 }
@@ -102,17 +107,15 @@ export class YandexFoodOrdersAdapter implements IYandexFoodOrdersAdapter {
     };
   }
 
-  private mapOrderListItem(item: unknown): {
-    orderNumber: string;
-    placeName: string;
-  } {
+  private mapOrderListItem(item: unknown): IYandexFoodOrderListItem {
     if (typeof item !== "object" || item === null) {
       throw new Error("Элемент истории заказов имеет неверный формат");
     }
 
     const order = item as IOrderListItemResponse;
+    const general = order.widgets?.general;
     const orderNumber = order.order_nr;
-    const placeName = order.widgets?.general?.name;
+    const placeName = general?.name;
 
     if (typeof orderNumber !== "string" || typeof placeName !== "string") {
       throw new Error(
@@ -120,6 +123,29 @@ export class YandexFoodOrdersAdapter implements IYandexFoodOrdersAdapter {
       );
     }
 
-    return { orderNumber, placeName };
+    const currencySign = general?.currency?.sign;
+
+    return {
+      orderNumber,
+      placeName,
+      totalPrice: this.parseTotalPrice(general?.cost_value),
+      currencySign: typeof currencySign === "string" ? currencySign : null,
+    };
+  }
+
+  private parseTotalPrice(value: unknown): number | null {
+    if (typeof value === "number") {
+      return Number.isFinite(value) ? value : null;
+    }
+
+    if (typeof value !== "string" || value.trim() === "") {
+      return null;
+    }
+
+    const parsed = Number.parseFloat(
+      value.replace(/\s/g, "").replace(",", "."),
+    );
+
+    return Number.isFinite(parsed) ? parsed : null;
   }
 }

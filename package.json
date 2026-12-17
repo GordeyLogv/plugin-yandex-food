@@ -3,6 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "description": "Плагин Claude Code для работы с Яндекс Едой.",
+  "scripts": {
+    "test": "rm -rf .test-dist && tsc -p tsconfig.test.json && node --test .test-dist/__tests__/*.test.js",
+    "typecheck": "tsc --noEmit"
+  },
   "devDependencies": {
     "@types/node": "^22.20.8",
     "typescript": "^7.0.2"

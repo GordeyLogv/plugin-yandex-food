@@ -22,6 +22,7 @@ import type {
   IOrderMatchingTool,
   IOrdersPipeline,
   IProfileService,
+  IProfileStatisticsTool,
   IQueueTool,
   IRetryTool,
   ISearchCartService,
@@ -58,6 +59,7 @@ import { SearchCompactResultMapper } from "../common/mappers";
 import { CipherTool } from "../common/tools/cipher";
 import { OfferSelectionTool } from "../common/tools/offer-selection";
 import { OrderMatchingTool } from "../common/tools/order-matching";
+import { ProfileStatisticsTool } from "../common/tools/profile-statistics";
 import { QueueTool } from "../common/tools/queue";
 import { RetryTool } from "../common/tools/retry";
 import { CreateStorageTool, DatabaseTool, MigrationTool } from "../common/tools/storage";
@@ -79,6 +81,7 @@ container.bind<IRetryTool>(TOKENS.RetryTool).to(RetryTool);
 container.bind<IQueueTool>(TOKENS.QueueTool).to(QueueTool);
 container.bind<IOfferSelectionTool>(TOKENS.OfferSelectionTool).to(OfferSelectionTool);
 container.bind<IOrderMatchingTool>(TOKENS.OrderMatchingTool).to(OrderMatchingTool);
+container.bind<IProfileStatisticsTool>(TOKENS.ProfileStatisticsTool).to(ProfileStatisticsTool);
 container.bind<ISearchCompactResultMapper>(TOKENS.SearchCompactResultMapper).to(SearchCompactResultMapper);
 container.bind<IDatabase>(TOKENS.Database).toDynamicValue(
   (): IDatabase => ({

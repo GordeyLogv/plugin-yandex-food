@@ -2,6 +2,8 @@ import { inject, injectable } from "inversify";
 
 import type {
   IDatabase,
+  IOrderMatchRecord,
+  IProfileStatisticsRow,
   ISearchCartOffer,
   ISearchCompactResult,
   ISearchInCartOffer,
@@ -34,6 +36,26 @@ interface ISearchInCartOfferRow {
   placeTitle: string;
   itemTitle: string;
   addedAt: string;
+}
+
+interface IProfileStatisticsRowRaw {
+  status: "ordered" | "canceled";
+  orderNumber: string;
+  placedAt: string;
+  totalPrice: number | null;
+  currencySign: string | null;
+  deliveryAddress: string | null;
+  strategy: string;
+  placeSlug: string;
+  placeTitle: string;
+  itemTitle: string;
+  primaryCategory: string | null;
+  weightGrams: number | null;
+  calories: number | null;
+  proteins: number | null;
+  fats: number | null;
+  carbohydrates: number | null;
+  isEstimated: number | null;
 }
 
 @injectable()
@@ -87,8 +109,8 @@ export class SearchResultRepository implements ISearchResultRepository {
       );
       const insertItem = this.database.prepare(
         `INSERT INTO search_offer_items
-           (search_id, position, item_id, public_id, menu_item_id, title, price, weight_grams)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?);`,
+           (search_id, position, item_id, public_id, menu_item_id, title, price, weight_grams, primary_category)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`,
       );
       const insertNutrition = this.database.prepare(
         `INSERT INTO search_offer_nutrition
@@ -109,6 +131,8 @@ export class SearchResultRepository implements ISearchResultRepository {
         const position = index + 1;
         const compactOffer = result.offers[index];
         const offer = offers[index];
+        const primaryCategory =
+          compactOffer.item.categoryNames.find((name) => name !== "") ?? null;
 
         insertOffer.run(searchId, position, now);
         insertPlace.run(
@@ -132,6 +156,7 @@ export class SearchResultRepository implements ISearchResultRepository {
           compactOffer.item.title,
           offer.metrics.price,
           compactOffer.item.weightGrams ?? null,
+          primaryCategory,
         );
 
         if (compactOffer.item.nutrition !== null) {
@@ -228,7 +253,7 @@ export class SearchResultRepository implements ISearchResultRepository {
            p.slug AS placeSlug,
            p.title AS placeTitle,
            i.title AS itemTitle,
-           o.updated_at AS addedAt
+           COALESCE(o.in_cart_at, o.updated_at) AS addedAt
          FROM search_offers o
          JOIN search_offer_places p
            ON p.search_id = o.search_id AND p.position = o.position
@@ -261,10 +286,15 @@ export class SearchResultRepository implements ISearchResultRepository {
       const changed = this.database
         .prepare(
           `UPDATE search_offers
-           SET status = ?, updated_at = ?
+           SET status = ?,
+               updated_at = ?,
+               in_cart_at = CASE
+                 WHEN ? = 'in_cart' THEN COALESCE(in_cart_at, ?)
+                 ELSE in_cart_at
+               END
            WHERE search_id = ? AND position = ?;`,
         )
-        .run(status, now, searchId, position);
+        .run(status, now, status, now, searchId, position);
       if (Number(changed.changes) === 0) {
         throw new Error(
           `Оффер с позицией "${position}" в поиске "${searchId}" не найден: обновлять нечего.`,
@@ -294,7 +324,7 @@ export class SearchResultRepository implements ISearchResultRepository {
       this.database
         .prepare(
           `UPDATE search_offers
-           SET status = 'offered', updated_at = ?
+           SET status = 'offered', selected_at = NULL, updated_at = ?
            WHERE search_id = ? AND status = 'selected' AND position <> ?;`,
         )
         .run(now, searchId, position);
@@ -302,10 +332,10 @@ export class SearchResultRepository implements ISearchResultRepository {
       const changed = this.database
         .prepare(
           `UPDATE search_offers
-           SET status = 'selected', updated_at = ?
+           SET status = 'selected', selected_at = ?, updated_at = ?
            WHERE search_id = ? AND position = ?;`,
         )
-        .run(now, searchId, position);
+        .run(now, now, searchId, position);
       if (Number(changed.changes) === 0) {
         throw new Error(
           `Оффер с позицией "${position}" в поиске "${searchId}" не найден: обновлять нечего.`,
@@ -325,5 +355,128 @@ export class SearchResultRepository implements ISearchResultRepository {
       this.database.exec("ROLLBACK");
       throw error;
     }
+  }
+
+  public async saveOrderMatches(
+    matches: IOrderMatchRecord[],
+  ): Promise<void> {
+    if (matches.length === 0) {
+      return;
+    }
+
+    const now = new Date().toISOString();
+
+    this.database.exec("BEGIN IMMEDIATE");
+    try {
+      const uniqueOrders = new Map<string, IOrderMatchRecord["order"]>();
+
+      for (const match of matches) {
+        uniqueOrders.set(match.order.orderNumber, match.order);
+      }
+
+      const upsertOrder = this.database.prepare(
+        `INSERT INTO orders
+           (order_number, placed_at, total_price, currency_sign, delivery_address, place_slug, place_title)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(order_number) DO UPDATE SET
+           placed_at = excluded.placed_at,
+           total_price = excluded.total_price,
+           currency_sign = excluded.currency_sign,
+           delivery_address = excluded.delivery_address,
+           place_slug = excluded.place_slug,
+           place_title = excluded.place_title;`,
+      );
+
+      for (const order of uniqueOrders.values()) {
+        upsertOrder.run(
+          order.orderNumber,
+          order.placedAt,
+          order.totalPrice,
+          order.currencySign,
+          order.deliveryAddress,
+          order.placeSlug,
+          order.placeTitle,
+        );
+      }
+
+      const updateOffer = this.database.prepare(
+        `UPDATE search_offers
+         SET status = ?, order_number = ?, updated_at = ?
+         WHERE search_id = ? AND position = ?;`,
+      );
+
+      for (const match of matches) {
+        const changed = updateOffer.run(
+          match.status,
+          match.order.orderNumber,
+          now,
+          match.searchId,
+          match.position,
+        );
+
+        if (Number(changed.changes) === 0) {
+          throw new Error(
+            `Оффер с позицией "${match.position}" в поиске "${match.searchId}" не найден: обновлять нечего.`,
+          );
+        }
+      }
+
+      const updateSearch = this.database.prepare(
+        `UPDATE search_results
+         SET updated_at = ?
+         WHERE id = ?;`,
+      );
+
+      for (const searchId of new Set(matches.map((match) => match.searchId))) {
+        updateSearch.run(now, searchId);
+      }
+
+      this.database.exec("COMMIT");
+    } catch (error) {
+      this.database.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  public async getProfileStatisticsData(): Promise<IProfileStatisticsRow[]> {
+    const rows = this.database
+      .prepare(
+        `SELECT
+           o.status AS status,
+           o.order_number AS orderNumber,
+           ord.placed_at AS placedAt,
+           ord.total_price AS totalPrice,
+           ord.currency_sign AS currencySign,
+           ord.delivery_address AS deliveryAddress,
+           sr.strategy AS strategy,
+           p.slug AS placeSlug,
+           p.title AS placeTitle,
+           i.title AS itemTitle,
+           i.primary_category AS primaryCategory,
+           i.weight_grams AS weightGrams,
+           n.calories AS calories,
+           n.proteins AS proteins,
+           n.fats AS fats,
+           n.carbohydrates AS carbohydrates,
+           n.is_estimated AS isEstimated
+         FROM search_offers o
+         JOIN orders ord ON ord.order_number = o.order_number
+         JOIN search_results sr ON sr.id = o.search_id
+         JOIN search_offer_places p
+           ON p.search_id = o.search_id AND p.position = o.position
+         JOIN search_offer_items i
+           ON i.search_id = o.search_id AND i.position = o.position
+         LEFT JOIN search_offer_nutrition n
+           ON n.search_id = o.search_id AND n.position = o.position
+         WHERE o.status IN ('ordered', 'canceled')
+           AND o.order_number IS NOT NULL
+         ORDER BY ord.placed_at ASC, o.search_id ASC, o.position ASC;`,
+      )
+      .all() as unknown as IProfileStatisticsRowRaw[];
+
+    return rows.map((row) => ({
+      ...row,
+      isEstimated: row.isEstimated === null ? null : row.isEstimated === 1,
+    }));
   }
 }

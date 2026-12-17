@@ -15,6 +15,8 @@ import { TOKENS } from "../../../../di/tokens.js";
 const ORDER_DETAILS_URL =
   "https://eda.yandex.ru/eats/v1/orders-info/v1/desktop/order-details";
 const REQUEST_TIMEOUT_MS = 60_000;
+const ORDER_DATE_PATTERN =
+  /^(\d{2})\.(\d{2})\.(\d{4}) в (\d{2}):(\d{2})$/;
 
 interface IOrderDetailsResponse {
   order?: {
@@ -47,7 +49,9 @@ interface IActionButtonResponse {
 interface ISectionResponse {
   type?: unknown;
   payload?: {
+    title?: unknown;
     blocks?: unknown;
+    rows?: unknown;
   };
 }
 
@@ -152,9 +156,83 @@ export class YandexFoodOrderDetailsAdapter
       placeName: place.name,
       placeSlug: place.slug,
       statusText,
-      createdAtText,
+      placedAt: this.parsePlacedAt(createdAtText),
+      deliveryAddress: this.extractDeliveryAddress(order?.sections),
       items: this.extractItems(order?.sections),
     };
+  }
+
+  private parsePlacedAt(value: string): string | null {
+    const match = ORDER_DATE_PATTERN.exec(value);
+
+    if (match === null) {
+      return null;
+    }
+
+    const [, day, month, year, hours, minutes] = match;
+    const date = new Date(
+      Number(year),
+      Number(month) - 1,
+      Number(day),
+      Number(hours),
+      Number(minutes),
+    );
+
+    return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  }
+
+  private extractDeliveryAddress(sections: unknown): string | null {
+    if (!Array.isArray(sections)) {
+      return null;
+    }
+
+    const addressSection = sections.find(
+      (section): section is ISectionResponse =>
+        typeof section === "object" &&
+        section !== null &&
+        (section as ISectionResponse).type === "rows" &&
+        (section as ISectionResponse).payload?.title === "Адрес",
+    );
+
+    return addressSection === undefined
+      ? null
+      : this.findFirstString(addressSection.payload);
+  }
+
+  private findFirstString(value: unknown): string | null {
+    if (typeof value === "string") {
+      const trimmed = value.trim();
+
+      return trimmed === "" ? null : trimmed;
+    }
+
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        const found = this.findFirstString(item);
+
+        if (found !== null) {
+          return found;
+        }
+      }
+
+      return null;
+    }
+
+    if (typeof value === "object" && value !== null) {
+      for (const [key, entry] of Object.entries(value)) {
+        if (key === "title" || key === "type") {
+          continue;
+        }
+
+        const found = this.findFirstString(entry);
+
+        if (found !== null) {
+          return found;
+        }
+      }
+    }
+
+    return null;
   }
 
   private extractPlace(buttons: unknown): {

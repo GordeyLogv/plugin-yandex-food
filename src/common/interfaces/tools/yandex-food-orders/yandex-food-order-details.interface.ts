@@ -5,6 +5,7 @@ export interface IYandexFoodOrderDetails {
   placeName: string | null;
   placeSlug: string | null;
   statusText: string;
-  createdAtText: string;
+  placedAt: string | null;
+  deliveryAddress: string | null;
   items: IYandexFoodOrderItem[];
 }

@@ -109,6 +109,8 @@ export class EnrichmentPipeline implements IEnrichmentPipeline {
           result.value.skip === "no-items" ? "noItems" : result.value.skip;
 
         skipped[skipKey] += 1;
+
+        return places[index];
       }
 
       return this.mergePlace(places[index], result.value.enrichment);
@@ -178,7 +180,7 @@ export class EnrichmentPipeline implements IEnrichmentPipeline {
       (cardAttempt !== null && cardResult.status === "rejected" ? 1 : 0) +
       (menuAttempt !== null && menuResult.status === "rejected" ? 1 : 0);
 
-    if (attempted > 0 && failed === attempted) {
+    if (failed > 0) {
       throw cardResult.status === "rejected"
         ? cardResult.reason
         : (menuResult as PromiseRejectedResult).reason;
@@ -221,9 +223,9 @@ export class EnrichmentPipeline implements IEnrichmentPipeline {
   ): IYandexFoodSearchPlace {
     return {
       ...place,
-      deliveryInfo: enrichment.deliveryInfo,
-      rating: enrichment.rating,
-      ratingCount: enrichment.ratingCount,
+      deliveryInfo: enrichment.deliveryInfo ?? place.deliveryInfo,
+      rating: enrichment.rating ?? place.rating,
+      ratingCount: enrichment.ratingCount ?? place.ratingCount,
       items: place.items.map((item) =>
         this.mergeItem(item, enrichment.nutritionByPublicId),
       ),
@@ -245,7 +247,9 @@ export class EnrichmentPipeline implements IEnrichmentPipeline {
       weightGrams: nutritionItem?.weightGrams ?? item.weightGrams,
       categoryNames: nutritionItem?.categoryNames ?? item.categoryNames,
       nutrition:
-        nutritionItem === undefined ? null : mapNutrition(nutritionItem),
+        nutritionItem === undefined
+          ? item.nutrition
+          : mapNutrition(nutritionItem),
     };
   }
 
