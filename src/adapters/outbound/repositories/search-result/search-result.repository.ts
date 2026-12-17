@@ -4,6 +4,7 @@ import type {
   IDatabase,
   ISearchCartOffer,
   ISearchCompactResult,
+  ISearchInCartOffer,
   ISearchResultRepository,
   ISelectedOffer,
   IYandexFoodCoordinates,
@@ -24,6 +25,15 @@ interface ISearchCartOfferRow {
   address: string;
   latitude: number | null;
   longitude: number | null;
+}
+
+interface ISearchInCartOfferRow {
+  searchId: number;
+  position: number;
+  placeSlug: string;
+  placeTitle: string;
+  itemTitle: string;
+  addedAt: string;
 }
 
 @injectable()
@@ -207,6 +217,36 @@ export class SearchResultRepository implements ISearchResultRepository {
           ? null
           : { latitude: row.latitude, longitude: row.longitude },
     };
+  }
+
+  public async getInCartOffers(): Promise<ISearchInCartOffer[]> {
+    const rows = this.database
+      .prepare(
+        `SELECT
+           o.search_id AS searchId,
+           o.position AS position,
+           p.slug AS placeSlug,
+           p.title AS placeTitle,
+           i.title AS itemTitle,
+           o.updated_at AS addedAt
+         FROM search_offers o
+         JOIN search_offer_places p
+           ON p.search_id = o.search_id AND p.position = o.position
+         JOIN search_offer_items i
+           ON i.search_id = o.search_id AND i.position = o.position
+         WHERE o.status = 'in_cart'
+         ORDER BY o.search_id, o.position;`,
+      )
+      .all() as unknown as ISearchInCartOfferRow[];
+
+    return rows.map((row) => ({
+      searchId: row.searchId,
+      position: row.position,
+      placeSlug: row.placeSlug,
+      placeTitle: row.placeTitle,
+      itemTitle: row.itemTitle,
+      addedAt: row.addedAt,
+    }));
   }
 
   public async updateStatus(

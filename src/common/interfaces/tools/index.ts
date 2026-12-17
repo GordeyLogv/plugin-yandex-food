@@ -1,6 +1,7 @@
 export * from './browser/index.js';
 export * from './cipher/index.js';
 export * from './offer-selection/index.js';
+export * from './order-matching/index.js';
 export * from './queue/index.js';
 export * from './retry/index.js';
 export * from './storage/index.js';
@@ -9,6 +10,7 @@ export * from './yandex-food-addresses/index.js';
 export * from './yandex-food-auth/index.js';
 export * from './yandex-food-cart/index.js';
 export * from './yandex-food-menu/index.js';
+export * from './yandex-food-orders/index.js';
 export * from './yandex-food-place-card/index.js';
 export * from './yandex-food-search/index.js';
 export * from './yandex-food-session-validation/index.js';

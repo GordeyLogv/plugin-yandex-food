@@ -4,6 +4,7 @@ import type { IYandexFoodCoordinates } from "../tools";
 import type { ISelectedOffer } from "../tools/offer-selection";
 
 import type { ISearchCartOffer } from "./search-cart-offer.interface.js";
+import type { ISearchInCartOffer } from "./search-in-cart-offer.interface.js";
 import type { SearchOfferStatus } from "./search-offer-status.interface.js";
 
 export interface ISearchResultRepository {
@@ -20,4 +21,5 @@ export interface ISearchResultRepository {
   ): Promise<void>;
   selectOffer(searchId: number, position: number): Promise<void>;
   getOfferForCart(searchId: number): Promise<ISearchCartOffer | null>;
+  getInCartOffers(): Promise<ISearchInCartOffer[]>;
 }

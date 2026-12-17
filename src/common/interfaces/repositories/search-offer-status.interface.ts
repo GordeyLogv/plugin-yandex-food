@@ -1,1 +1,6 @@
-export type SearchOfferStatus = "offered" | "selected" | "in_cart";
+export type SearchOfferStatus =
+  | "offered"
+  | "selected"
+  | "in_cart"
+  | "ordered"
+  | "canceled";

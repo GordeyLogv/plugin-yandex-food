@@ -1,1 +1,1 @@
-export type ProfileCommandResult = string;
+export type ProfileCommandResult = null;

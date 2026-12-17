@@ -19,6 +19,8 @@ import type {
   IMigrationTool,
   INormalizedRequestHelper,
   IOfferSelectionTool,
+  IOrderMatchingTool,
+  IOrdersPipeline,
   IProfileService,
   IQueueTool,
   IRetryTool,
@@ -35,6 +37,8 @@ import type {
   IYandexFoodAuthAdapter,
   IYandexFoodCartAdapter,
   IYandexFoodMenuAdapter,
+  IYandexFoodOrderDetailsAdapter,
+  IYandexFoodOrdersAdapter,
   IYandexFoodPlaceCardAdapter,
   IYandexFoodSearchAdapter,
   IYandexFoodSessionValidationAdapter,
@@ -44,7 +48,7 @@ import { CLI } from "../cli/cli.js";
 
 import { Storage } from "../storage";
 
-import { AuthPipeline, AuthService, BrowserCloseAdapter, BrowserCookiesAdapter, BrowserHeadlessAdapter, BrowserVisibleAdapter, CartPipeline, CommandAgregator, EnrichmentPipeline, ProfileCommand, ProfileService, SearchCartService, SearchCommand, SearchFeedbackService, SearchPipeline, SearchResultRepository, SearchTopService, SessionRepository, SessionValidationPipeline, YandexFoodAddressNormalizationAdapter, YandexFoodAddressesAdapter, YandexFoodAuthAdapter, YandexFoodCartAdapter, YandexFoodMenuAdapter, YandexFoodPlaceCardAdapter, YandexFoodSearchAdapter, YandexFoodSessionValidationAdapter } from "../adapters";
+import { AuthPipeline, AuthService, BrowserCloseAdapter, BrowserCookiesAdapter, BrowserHeadlessAdapter, BrowserVisibleAdapter, CartPipeline, CommandAgregator, EnrichmentPipeline, OrdersPipeline, ProfileCommand, ProfileService, SearchCartService, SearchCommand, SearchFeedbackService, SearchPipeline, SearchResultRepository, SearchTopService, SessionRepository, SessionValidationPipeline, YandexFoodAddressNormalizationAdapter, YandexFoodAddressesAdapter, YandexFoodAuthAdapter, YandexFoodCartAdapter, YandexFoodMenuAdapter, YandexFoodOrderDetailsAdapter, YandexFoodOrdersAdapter, YandexFoodPlaceCardAdapter, YandexFoodSearchAdapter, YandexFoodSessionValidationAdapter } from "../adapters";
 
 import { NormalizedRequestHelper } from "../common/helpers";
 
@@ -53,6 +57,7 @@ import { SearchCompactResultMapper } from "../common/mappers";
 
 import { CipherTool } from "../common/tools/cipher";
 import { OfferSelectionTool } from "../common/tools/offer-selection";
+import { OrderMatchingTool } from "../common/tools/order-matching";
 import { QueueTool } from "../common/tools/queue";
 import { RetryTool } from "../common/tools/retry";
 import { CreateStorageTool, DatabaseTool, MigrationTool } from "../common/tools/storage";
@@ -73,6 +78,7 @@ container.bind<ICipherTool>(TOKENS.CipherTool).to(CipherTool);
 container.bind<IRetryTool>(TOKENS.RetryTool).to(RetryTool);
 container.bind<IQueueTool>(TOKENS.QueueTool).to(QueueTool);
 container.bind<IOfferSelectionTool>(TOKENS.OfferSelectionTool).to(OfferSelectionTool);
+container.bind<IOrderMatchingTool>(TOKENS.OrderMatchingTool).to(OrderMatchingTool);
 container.bind<ISearchCompactResultMapper>(TOKENS.SearchCompactResultMapper).to(SearchCompactResultMapper);
 container.bind<IDatabase>(TOKENS.Database).toDynamicValue(
   (): IDatabase => ({
@@ -106,6 +112,12 @@ container
   .bind<IYandexFoodMenuAdapter>(TOKENS.YandexFoodMenuAdapter)
   .to(YandexFoodMenuAdapter);
 container
+  .bind<IYandexFoodOrderDetailsAdapter>(TOKENS.YandexFoodOrderDetailsAdapter)
+  .to(YandexFoodOrderDetailsAdapter);
+container
+  .bind<IYandexFoodOrdersAdapter>(TOKENS.YandexFoodOrdersAdapter)
+  .to(YandexFoodOrdersAdapter);
+container
   .bind<IYandexFoodPlaceCardAdapter>(TOKENS.YandexFoodPlaceCardAdapter)
   .to(YandexFoodPlaceCardAdapter);
 container
@@ -135,6 +147,9 @@ container.bind<ISearchPipeline>(TOKENS.SearchPipeline).to(SearchPipeline);
 container
   .bind<IEnrichmentPipeline>(TOKENS.EnrichmentPipeline)
   .to(EnrichmentPipeline);
+container
+  .bind<IOrdersPipeline>(TOKENS.OrdersPipeline)
+  .to(OrdersPipeline);
 container
   .bind<ISessionValidationPipeline>(TOKENS.SessionValidationPipeline)
   .to(SessionValidationPipeline);
