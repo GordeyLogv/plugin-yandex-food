@@ -241,6 +241,7 @@ export class EnrichmentPipeline implements IEnrichmentPipeline {
 
     return {
       ...item,
+      menuItemId: nutritionItem?.menuItemId ?? item.menuItemId,
       weightGrams: nutritionItem?.weightGrams ?? item.weightGrams,
       categoryNames: nutritionItem?.categoryNames ?? item.categoryNames,
       nutrition:

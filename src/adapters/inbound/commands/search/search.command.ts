@@ -3,11 +3,13 @@ import { inject, injectable } from "inversify";
 import type {
   ICommand,
   INormalizedCommand,
-  ISearchCompactResult,
-  ISearchService,
+  ISearchCartService,
+  ISearchFeedbackService,
+  ISearchTopService,
+  SearchCommandResult,
 } from "../../../../common/interfaces";
 
-import { CommandEnum } from "../../../../common/enums";
+import { CommandEnum, SearchStateEnum } from "../../../../common/enums";
 
 import { TOKENS } from "../../../../di/tokens.js";
 
@@ -16,13 +18,24 @@ export class SearchCommand implements ICommand {
   readonly command = CommandEnum.Search;
 
   constructor(
-    @inject(TOKENS.SearchService)
-    private readonly searchService: ISearchService,
+    @inject(TOKENS.SearchTopService)
+    private readonly searchTopService: ISearchTopService,
+    @inject(TOKENS.SearchFeedbackService)
+    private readonly searchFeedbackService: ISearchFeedbackService,
+    @inject(TOKENS.SearchCartService)
+    private readonly searchCartService: ISearchCartService,
   ) {}
 
   async execute(
     normalizedRequest: INormalizedCommand,
-  ): Promise<ISearchCompactResult> {
-    return this.searchService.execute(normalizedRequest);
+  ): Promise<SearchCommandResult> {
+    switch (normalizedRequest.state) {
+      case SearchStateEnum.Feedback:
+        return this.searchFeedbackService.execute(normalizedRequest);
+      case SearchStateEnum.Cart:
+        return this.searchCartService.execute(normalizedRequest);
+      default:
+        return this.searchTopService.execute(normalizedRequest);
+    }
   }
 }

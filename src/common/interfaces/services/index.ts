@@ -1,2 +1,4 @@
 export type { IAuthService } from "./auth-service.interface.js";
-export type { ISearchService } from "./search-service.interface.js";
+export type { ISearchCartService } from "./search-cart-service.interface.js";
+export type { ISearchFeedbackService } from "./search-feedback-service.interface.js";
+export type { ISearchTopService } from "./search-top-service.interface.js";

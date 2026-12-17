@@ -31,6 +31,7 @@ interface IMenuNutrientsResponse {
 }
 
 interface IMenuItemResponse {
+  id?: number;
   publicId?: string | null;
   weight?: string | null;
   measure?: { value?: string | number; measure_unit?: string };
@@ -131,6 +132,7 @@ export class YandexFoodMenuAdapter implements IYandexFoodMenuAdapter {
         categoryName === undefined || categoryName === ""
           ? []
           : [categoryName],
+      menuItemId: typeof item.id === "number" ? item.id : null,
     };
   }
 

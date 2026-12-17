@@ -7,6 +7,7 @@ export * from './storage/index.js';
 export * from './yandex-food-address-normalization/index.js';
 export * from './yandex-food-addresses/index.js';
 export * from './yandex-food-auth/index.js';
+export * from './yandex-food-cart/index.js';
 export * from './yandex-food-menu/index.js';
 export * from './yandex-food-place-card/index.js';
 export * from './yandex-food-search/index.js';

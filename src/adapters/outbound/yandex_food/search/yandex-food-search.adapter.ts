@@ -225,6 +225,7 @@ export class YandexFoodSearchAdapter implements IYandexFoodSearchAdapter {
       categoryNames: [],
       pictureUrl: item.gallery?.[0]?.url ?? null,
       nutrition: null,
+      menuItemId: null,
     };
   }
 

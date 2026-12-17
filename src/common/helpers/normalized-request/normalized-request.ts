@@ -7,9 +7,9 @@ import type {
   INormalizedRequestHelper,
 } from "../../interfaces";
 
-import { mapCommand, mapOfferSelectionStrategy } from "../../mappers";
+import { mapCommand, mapOfferSelectionStrategy, mapSearchState } from "../../mappers";
 
-import { OfferSelectionStrategyEnum } from "../../enums";
+import { OfferSelectionStrategyEnum, SearchStateEnum } from "../../enums";
 
 @injectable()
 export class NormalizedRequestHelper implements INormalizedRequestHelper {
@@ -22,6 +22,9 @@ export class NormalizedRequestHelper implements INormalizedRequestHelper {
         message: { type: "string" },
         strategy: { type: "string" },
         address: { type: "string" },
+        state: { type: "string" },
+        "search-id": { type: "string" },
+        feedback: { type: "string" },
       },
       strict: true,
     });
@@ -34,8 +37,91 @@ export class NormalizedRequestHelper implements INormalizedRequestHelper {
       throw new Error("The --query argument is required");
     }
 
+    const stateValue = values.state?.trim();
+    const state =
+      stateValue === undefined || stateValue === ""
+        ? SearchStateEnum.Top
+        : mapSearchState(stateValue);
+
+    if (state === SearchStateEnum.Feedback) {
+      if (
+        values.message?.trim() ||
+        values.strategy?.trim() ||
+        values.address?.trim()
+      ) {
+        throw new Error(
+          "The --message, --strategy and --address arguments are not allowed with --state feedback",
+        );
+      }
+
+      const searchId = this.parseSearchId(
+        values["search-id"],
+        SearchStateEnum.Feedback,
+      );
+
+      const feedbackValue = values.feedback?.trim();
+      if (!feedbackValue) {
+        throw new Error(
+          "The --feedback argument is required with --state feedback",
+        );
+      }
+      const feedback = Number(feedbackValue);
+      if (!Number.isInteger(feedback) || feedback < 1 || feedback > 5) {
+        throw new Error(
+          "The --feedback argument must be an integer from 1 to 5",
+        );
+      }
+
+      return {
+        dataDir: { DirPath: values.data },
+        request: {
+          command: mapCommand(values.query),
+          state: SearchStateEnum.Feedback,
+          searchId,
+          feedback,
+        },
+      };
+    }
+
+    if (state === SearchStateEnum.Cart) {
+      if (
+        values.message?.trim() ||
+        values.strategy?.trim() ||
+        values.address?.trim() ||
+        values.feedback?.trim()
+      ) {
+        throw new Error(
+          "The --message, --strategy, --address and --feedback arguments are not allowed with --state cart",
+        );
+      }
+
+      return {
+        dataDir: { DirPath: values.data },
+        request: {
+          command: mapCommand(values.query),
+          state: SearchStateEnum.Cart,
+          searchId: this.parseSearchId(
+            values["search-id"],
+            SearchStateEnum.Cart,
+          ),
+        },
+      };
+    }
+
     if (!values.message?.trim()) {
       throw new Error("The --message argument is required");
+    }
+
+    if (values["search-id"]?.trim()) {
+      throw new Error(
+        "The --search-id argument is allowed only with --state feedback or --state cart",
+      );
+    }
+
+    if (values.feedback?.trim()) {
+      throw new Error(
+        "The --feedback argument is allowed only with --state feedback",
+      );
     }
 
     const address = values.address?.trim();
@@ -45,6 +131,7 @@ export class NormalizedRequestHelper implements INormalizedRequestHelper {
       dataDir: { DirPath: values.data },
       request: {
         command: mapCommand(values.query),
+        state: SearchStateEnum.Top,
         message: values.message,
         strategy: mapOfferSelectionStrategy(
           strategy === undefined || strategy === ""
@@ -54,5 +141,26 @@ export class NormalizedRequestHelper implements INormalizedRequestHelper {
         ...(address === undefined || address === "" ? {} : { address }),
       },
     };
+  }
+
+  private parseSearchId(
+    value: string | undefined,
+    state: SearchStateEnum.Feedback | SearchStateEnum.Cart,
+  ): number {
+    const searchIdValue = value?.trim();
+
+    if (!searchIdValue) {
+      throw new Error(
+        `The --search-id argument is required with --state ${state}`,
+      );
+    }
+
+    const searchId = Number(searchIdValue);
+
+    if (!Number.isInteger(searchId) || searchId <= 0) {
+      throw new Error("The --search-id argument must be a positive integer");
+    }
+
+    return searchId;
   }
 }

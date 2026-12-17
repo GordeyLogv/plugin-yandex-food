@@ -7,4 +7,5 @@ export interface IYandexFoodMenuNutritionItem {
   isEstimated: boolean;
   sourceDescription: string | null;
   categoryNames: string[];
+  menuItemId: number | null;
 }

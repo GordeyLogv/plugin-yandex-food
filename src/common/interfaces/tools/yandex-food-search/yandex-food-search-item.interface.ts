@@ -14,4 +14,5 @@ export interface IYandexFoodSearchItem {
   categoryNames: string[];
   pictureUrl: string | null;
   nutrition: IYandexFoodNutrition | null;
+  menuItemId: number | null;
 }

@@ -1,4 +1,5 @@
 export type { IAuthPipeline } from "./auth-pipeline.interface.js";
+export type { ICartPipeline } from "./cart-pipeline.interface.js";
 export type {
   IEnrichmentPipeline,
   IEnrichmentResult,

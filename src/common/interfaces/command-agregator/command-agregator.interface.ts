@@ -1,6 +1,6 @@
 import type { INormalizedCommand } from "../normalized-request";
-import type { ISearchCompactResult } from "../search";
+import type { SearchCommandResult } from "../search";
 
 export interface ICommandAgregator {
-  execute(normalizedRequest: INormalizedCommand): Promise<ISearchCompactResult>;
+  execute(normalizedRequest: INormalizedCommand): Promise<SearchCommandResult>;
 }

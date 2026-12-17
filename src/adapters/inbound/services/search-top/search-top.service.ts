@@ -3,12 +3,13 @@ import { inject, injectable } from "inversify";
 import type {
   IAuthService,
   IEnrichmentPipeline,
-  INormalizedCommand,
+  INormalizedSearchCommand,
   IOfferSelectionTool,
-  ISearchCompactResult,
   ISearchCompactResultMapper,
   ISearchPipeline,
-  ISearchService,
+  ISearchResult,
+  ISearchResultRepository,
+  ISearchTopService,
 } from "../../../../common/interfaces";
 
 import { SessionProvider } from "../../../../common/enums";
@@ -16,7 +17,7 @@ import { SessionProvider } from "../../../../common/enums";
 import { TOKENS } from "../../../../di/tokens.js";
 
 @injectable()
-export class SearchService implements ISearchService {
+export class SearchTopService implements ISearchTopService {
   constructor(
     @inject(TOKENS.AuthService)
     private readonly authService: IAuthService,
@@ -28,11 +29,13 @@ export class SearchService implements ISearchService {
     private readonly offerSelectionTool: IOfferSelectionTool,
     @inject(TOKENS.SearchCompactResultMapper)
     private readonly searchCompactResultMapper: ISearchCompactResultMapper,
+    @inject(TOKENS.SearchResultRepository)
+    private readonly searchResultRepository: ISearchResultRepository,
   ) {}
 
   public async execute(
-    normalizedRequest: INormalizedCommand,
-  ): Promise<ISearchCompactResult> {
+    normalizedRequest: INormalizedSearchCommand,
+  ): Promise<ISearchResult> {
     const authState = await this.authService.ensureAuthenticated(
       SessionProvider.YandexFood,
     );
@@ -52,12 +55,20 @@ export class SearchService implements ISearchService {
       normalizedRequest.message,
     );
 
-    return this.searchCompactResultMapper.map({
+    const compactResult = this.searchCompactResultMapper.map({
       query: result.query,
       address: result.address,
       strategy: normalizedRequest.strategy,
       userQuery: normalizedRequest.message,
       selectionResult,
     });
+    const searchId = await this.searchResultRepository.create(
+      SessionProvider.YandexFood,
+      compactResult,
+      selectionResult.offers,
+      result.coordinates,
+    );
+
+    return { ...compactResult, searchId };
   }
 }

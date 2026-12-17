@@ -8,6 +8,7 @@ import type {
   IBrowserAdapter,
   IBrowserCloseAdapter,
   IBrowserCookiesAdapter,
+  ICartPipeline,
   ICipherTool,
   ICommand,
   ICommandAgregator,
@@ -20,14 +21,18 @@ import type {
   IOfferSelectionTool,
   IQueueTool,
   IRetryTool,
+  ISearchCartService,
   ISearchCompactResultMapper,
+  ISearchFeedbackService,
   ISearchPipeline,
-  ISearchService,
+  ISearchResultRepository,
+  ISearchTopService,
   ISessionRepository,
   ISessionValidationPipeline,
   IYandexFoodAddressNormalizationAdapter,
   IYandexFoodAddressesAdapter,
   IYandexFoodAuthAdapter,
+  IYandexFoodCartAdapter,
   IYandexFoodMenuAdapter,
   IYandexFoodPlaceCardAdapter,
   IYandexFoodSearchAdapter,
@@ -38,7 +43,7 @@ import { CLI } from "../cli/cli.js";
 
 import { Storage } from "../storage";
 
-import { AuthPipeline, AuthService, BrowserCloseAdapter, BrowserCookiesAdapter, BrowserHeadlessAdapter, BrowserVisibleAdapter, CommandAgregator, EnrichmentPipeline, SearchCommand, SearchPipeline, SearchService, SessionRepository, SessionValidationPipeline, YandexFoodAddressNormalizationAdapter, YandexFoodAddressesAdapter, YandexFoodAuthAdapter, YandexFoodMenuAdapter, YandexFoodPlaceCardAdapter, YandexFoodSearchAdapter, YandexFoodSessionValidationAdapter } from "../adapters";
+import { AuthPipeline, AuthService, BrowserCloseAdapter, BrowserCookiesAdapter, BrowserHeadlessAdapter, BrowserVisibleAdapter, CartPipeline, CommandAgregator, EnrichmentPipeline, SearchCartService, SearchCommand, SearchFeedbackService, SearchPipeline, SearchResultRepository, SearchTopService, SessionRepository, SessionValidationPipeline, YandexFoodAddressNormalizationAdapter, YandexFoodAddressesAdapter, YandexFoodAuthAdapter, YandexFoodCartAdapter, YandexFoodMenuAdapter, YandexFoodPlaceCardAdapter, YandexFoodSearchAdapter, YandexFoodSessionValidationAdapter } from "../adapters";
 
 import { NormalizedRequestHelper } from "../common/helpers";
 
@@ -71,11 +76,15 @@ container.bind<ISearchCompactResultMapper>(TOKENS.SearchCompactResultMapper).to(
 container.bind<IDatabase>(TOKENS.Database).toDynamicValue(
   (): IDatabase => ({
     prepare: (sql: string): StatementSync => container.get<Storage>(TOKENS.Storage).getDatabase().prepare(sql),
+    exec: (sql: string): void => container.get<Storage>(TOKENS.Storage).getDatabase().exec(sql),
   }),
 );
 container.bind<ISessionRepository>(TOKENS.SessionRepository).to(SessionRepository);
+container.bind<ISearchResultRepository>(TOKENS.SearchResultRepository).to(SearchResultRepository);
 container.bind<IAuthService>(TOKENS.AuthService).to(AuthService);
-container.bind<ISearchService>(TOKENS.SearchService).to(SearchService);
+container.bind<ISearchTopService>(TOKENS.SearchTopService).to(SearchTopService);
+container.bind<ISearchFeedbackService>(TOKENS.SearchFeedbackService).to(SearchFeedbackService);
+container.bind<ISearchCartService>(TOKENS.SearchCartService).to(SearchCartService);
 container.bind<ICommandAgregator>(TOKENS.CommandAgregator).to(CommandAgregator);
 container
   .bind<INormalizedRequestHelper>(TOKENS.NormalizedRequestHelper)
@@ -101,6 +110,9 @@ container
   .bind<IYandexFoodSearchAdapter>(TOKENS.YandexFoodSearchAdapter)
   .to(YandexFoodSearchAdapter);
 container
+  .bind<IYandexFoodCartAdapter>(TOKENS.YandexFoodCartAdapter)
+  .to(YandexFoodCartAdapter);
+container
   .bind<IBrowserCookiesAdapter>(TOKENS.BrowserCookiesAdapter)
   .to(BrowserCookiesAdapter);
 container
@@ -116,6 +128,7 @@ container
   .bind<IYandexFoodSessionValidationAdapter>(TOKENS.YandexFoodSessionValidationAdapter)
   .to(YandexFoodSessionValidationAdapter);
 container.bind<IAuthPipeline>(TOKENS.AuthPipeline).to(AuthPipeline);
+container.bind<ICartPipeline>(TOKENS.CartPipeline).to(CartPipeline);
 container.bind<ISearchPipeline>(TOKENS.SearchPipeline).to(SearchPipeline);
 container
   .bind<IEnrichmentPipeline>(TOKENS.EnrichmentPipeline)
