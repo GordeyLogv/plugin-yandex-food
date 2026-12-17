@@ -9,7 +9,11 @@ import type {
 
 import { mapCommand, mapOfferSelectionStrategy, mapSearchState } from "../../mappers";
 
-import { OfferSelectionStrategyEnum, SearchStateEnum } from "../../enums";
+import {
+  CommandEnum,
+  OfferSelectionStrategyEnum,
+  SearchStateEnum,
+} from "../../enums";
 
 @injectable()
 export class NormalizedRequestHelper implements INormalizedRequestHelper {
@@ -35,6 +39,28 @@ export class NormalizedRequestHelper implements INormalizedRequestHelper {
 
     if (!values.query?.trim()) {
       throw new Error("The --query argument is required");
+    }
+
+    const command = mapCommand(values.query);
+
+    if (command === CommandEnum.Profile) {
+      if (
+        values.message?.trim() ||
+        values.strategy?.trim() ||
+        values.address?.trim() ||
+        values.state?.trim() ||
+        values["search-id"]?.trim() ||
+        values.feedback?.trim()
+      ) {
+        throw new Error(
+          "The --message, --strategy, --address, --state, --search-id and --feedback arguments are not allowed with --query profile",
+        );
+      }
+
+      return {
+        dataDir: { DirPath: values.data },
+        request: { command: CommandEnum.Profile },
+      };
     }
 
     const stateValue = values.state?.trim();
@@ -75,7 +101,7 @@ export class NormalizedRequestHelper implements INormalizedRequestHelper {
       return {
         dataDir: { DirPath: values.data },
         request: {
-          command: mapCommand(values.query),
+          command,
           state: SearchStateEnum.Feedback,
           searchId,
           feedback,
@@ -98,7 +124,7 @@ export class NormalizedRequestHelper implements INormalizedRequestHelper {
       return {
         dataDir: { DirPath: values.data },
         request: {
-          command: mapCommand(values.query),
+          command,
           state: SearchStateEnum.Cart,
           searchId: this.parseSearchId(
             values["search-id"],
@@ -130,7 +156,7 @@ export class NormalizedRequestHelper implements INormalizedRequestHelper {
     return {
       dataDir: { DirPath: values.data },
       request: {
-        command: mapCommand(values.query),
+        command,
         state: SearchStateEnum.Top,
         message: values.message,
         strategy: mapOfferSelectionStrategy(

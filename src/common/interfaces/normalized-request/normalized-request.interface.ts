@@ -13,6 +13,10 @@ export interface INormalizedDataDir {
   DirPath: string;
 }
 
+export interface INormalizedProfileCommand {
+  command: CommandEnum;
+}
+
 export interface INormalizedSearchCommand {
   command: CommandEnum;
   state: SearchStateEnum.Top;
@@ -35,6 +39,7 @@ export interface INormalizedSearchCartCommand {
 }
 
 export type INormalizedCommand =
+  | INormalizedProfileCommand
   | INormalizedSearchCommand
   | INormalizedSearchFeedbackCommand
   | INormalizedSearchCartCommand;

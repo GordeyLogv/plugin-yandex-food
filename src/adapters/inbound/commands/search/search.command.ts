@@ -29,6 +29,12 @@ export class SearchCommand implements ICommand {
   async execute(
     normalizedRequest: INormalizedCommand,
   ): Promise<SearchCommandResult> {
+    if (!("state" in normalizedRequest)) {
+      throw new Error(
+        `Search command requires a search request: ${normalizedRequest.command}`,
+      );
+    }
+
     switch (normalizedRequest.state) {
       case SearchStateEnum.Feedback:
         return this.searchFeedbackService.execute(normalizedRequest);

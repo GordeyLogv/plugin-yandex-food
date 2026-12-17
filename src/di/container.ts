@@ -19,6 +19,7 @@ import type {
   IMigrationTool,
   INormalizedRequestHelper,
   IOfferSelectionTool,
+  IProfileService,
   IQueueTool,
   IRetryTool,
   ISearchCartService,
@@ -43,7 +44,7 @@ import { CLI } from "../cli/cli.js";
 
 import { Storage } from "../storage";
 
-import { AuthPipeline, AuthService, BrowserCloseAdapter, BrowserCookiesAdapter, BrowserHeadlessAdapter, BrowserVisibleAdapter, CartPipeline, CommandAgregator, EnrichmentPipeline, SearchCartService, SearchCommand, SearchFeedbackService, SearchPipeline, SearchResultRepository, SearchTopService, SessionRepository, SessionValidationPipeline, YandexFoodAddressNormalizationAdapter, YandexFoodAddressesAdapter, YandexFoodAuthAdapter, YandexFoodCartAdapter, YandexFoodMenuAdapter, YandexFoodPlaceCardAdapter, YandexFoodSearchAdapter, YandexFoodSessionValidationAdapter } from "../adapters";
+import { AuthPipeline, AuthService, BrowserCloseAdapter, BrowserCookiesAdapter, BrowserHeadlessAdapter, BrowserVisibleAdapter, CartPipeline, CommandAgregator, EnrichmentPipeline, ProfileCommand, ProfileService, SearchCartService, SearchCommand, SearchFeedbackService, SearchPipeline, SearchResultRepository, SearchTopService, SessionRepository, SessionValidationPipeline, YandexFoodAddressNormalizationAdapter, YandexFoodAddressesAdapter, YandexFoodAuthAdapter, YandexFoodCartAdapter, YandexFoodMenuAdapter, YandexFoodPlaceCardAdapter, YandexFoodSearchAdapter, YandexFoodSessionValidationAdapter } from "../adapters";
 
 import { NormalizedRequestHelper } from "../common/helpers";
 
@@ -85,6 +86,7 @@ container.bind<IAuthService>(TOKENS.AuthService).to(AuthService);
 container.bind<ISearchTopService>(TOKENS.SearchTopService).to(SearchTopService);
 container.bind<ISearchFeedbackService>(TOKENS.SearchFeedbackService).to(SearchFeedbackService);
 container.bind<ISearchCartService>(TOKENS.SearchCartService).to(SearchCartService);
+container.bind<IProfileService>(TOKENS.ProfileService).to(ProfileService);
 container.bind<ICommandAgregator>(TOKENS.CommandAgregator).to(CommandAgregator);
 container
   .bind<INormalizedRequestHelper>(TOKENS.NormalizedRequestHelper)
@@ -137,3 +139,4 @@ container
   .bind<ISessionValidationPipeline>(TOKENS.SessionValidationPipeline)
   .to(SessionValidationPipeline);
 container.bind<ICommand>(TOKENS.Commands).to(SearchCommand);
+container.bind<ICommand>(TOKENS.Commands).to(ProfileCommand);

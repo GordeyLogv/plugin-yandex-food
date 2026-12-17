@@ -37,4 +37,5 @@ export const TOKENS = {
   SearchTopService: Symbol.for('SearchTopService'),
   SearchFeedbackService: Symbol.for('SearchFeedbackService'),
   SearchCartService: Symbol.for('SearchCartService'),
+  ProfileService: Symbol.for('ProfileService'),
 } as const;

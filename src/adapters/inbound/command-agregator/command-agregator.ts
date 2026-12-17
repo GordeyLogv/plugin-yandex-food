@@ -1,10 +1,10 @@
 import { injectable, multiInject, optional } from "inversify";
 
 import type {
+  CommandResult,
   ICommand,
   ICommandAgregator,
   INormalizedCommand,
-  SearchCommandResult,
 } from "../../../common/interfaces";
 
 import { TOKENS } from "../../../di/tokens.js";
@@ -19,7 +19,7 @@ export class CommandAgregator implements ICommandAgregator {
 
   async execute(
     normalizedRequest: INormalizedCommand,
-  ): Promise<SearchCommandResult> {
+  ): Promise<CommandResult> {
     const command = this.commands.find(
       (item) => item.command === normalizedRequest.command,
     );
