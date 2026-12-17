@@ -20,6 +20,7 @@ import type {
   IOfferSelectionTool,
   IQueueTool,
   IRetryTool,
+  ISearchCompactResultMapper,
   ISearchPipeline,
   ISearchService,
   ISessionRepository,
@@ -40,6 +41,8 @@ import { Storage } from "../storage";
 import { AuthPipeline, AuthService, BrowserCloseAdapter, BrowserCookiesAdapter, BrowserHeadlessAdapter, BrowserVisibleAdapter, CommandAgregator, EnrichmentPipeline, SearchCommand, SearchPipeline, SearchService, SessionRepository, SessionValidationPipeline, YandexFoodAddressNormalizationAdapter, YandexFoodAddressesAdapter, YandexFoodAuthAdapter, YandexFoodMenuAdapter, YandexFoodPlaceCardAdapter, YandexFoodSearchAdapter, YandexFoodSessionValidationAdapter } from "../adapters";
 
 import { NormalizedRequestHelper } from "../common/helpers";
+
+import { SearchCompactResultMapper } from "../common/mappers";
 
 
 import { CipherTool } from "../common/tools/cipher";
@@ -64,6 +67,7 @@ container.bind<ICipherTool>(TOKENS.CipherTool).to(CipherTool);
 container.bind<IRetryTool>(TOKENS.RetryTool).to(RetryTool);
 container.bind<IQueueTool>(TOKENS.QueueTool).to(QueueTool);
 container.bind<IOfferSelectionTool>(TOKENS.OfferSelectionTool).to(OfferSelectionTool);
+container.bind<ISearchCompactResultMapper>(TOKENS.SearchCompactResultMapper).to(SearchCompactResultMapper);
 container.bind<IDatabase>(TOKENS.Database).toDynamicValue(
   (): IDatabase => ({
     prepare: (sql: string): StatementSync => container.get<Storage>(TOKENS.Storage).getDatabase().prepare(sql),

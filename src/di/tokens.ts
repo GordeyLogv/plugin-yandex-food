@@ -27,6 +27,7 @@ export const TOKENS = {
   RetryTool: Symbol.for('RetryTool'),
   QueueTool: Symbol.for('QueueTool'),
   OfferSelectionTool: Symbol.for('OfferSelectionTool'),
+  SearchCompactResultMapper: Symbol.for('SearchCompactResultMapper'),
   Database: Symbol.for('Database'),
   SessionRepository: Symbol.for('SessionRepository'),
   AuthService: Symbol.for('AuthService'),

@@ -3,6 +3,7 @@ import { inject, injectable } from "inversify";
 import type {
   ICommand,
   INormalizedCommand,
+  ISearchCompactResult,
   ISearchService,
 } from "../../../../common/interfaces";
 
@@ -19,7 +20,9 @@ export class SearchCommand implements ICommand {
     private readonly searchService: ISearchService,
   ) {}
 
-  async execute(normalizedRequest: INormalizedCommand): Promise<string> {
+  async execute(
+    normalizedRequest: INormalizedCommand,
+  ): Promise<ISearchCompactResult> {
     return this.searchService.execute(normalizedRequest);
   }
 }

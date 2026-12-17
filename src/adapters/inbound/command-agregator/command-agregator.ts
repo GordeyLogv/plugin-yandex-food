@@ -4,6 +4,7 @@ import type {
   ICommand,
   ICommandAgregator,
   INormalizedCommand,
+  ISearchCompactResult,
 } from "../../../common/interfaces";
 
 import { TOKENS } from "../../../di/tokens.js";
@@ -16,7 +17,9 @@ export class CommandAgregator implements ICommandAgregator {
     private readonly commands: ICommand[],
   ) {}
 
-  async execute(normalizedRequest: INormalizedCommand): Promise<string> {
+  async execute(
+    normalizedRequest: INormalizedCommand,
+  ): Promise<ISearchCompactResult> {
     const command = this.commands.find(
       (item) => item.command === normalizedRequest.command,
     );

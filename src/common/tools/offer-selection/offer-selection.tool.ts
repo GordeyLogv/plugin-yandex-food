@@ -6,7 +6,6 @@ import {
 } from "../../enums";
 
 import type {
-  IOfferSelectionDebug,
   IOfferSelectionMetrics,
   IOfferSelectionResult,
   IOfferSelectionStats,
@@ -14,12 +13,6 @@ import type {
   IYandexFoodSearchItem,
   IYandexFoodSearchPlace,
 } from "../../interfaces";
-
-import {
-  addRejectionToDebug,
-  countDebugRelevance,
-  createDebug,
-} from "./debug.js";
 
 import type { IPortionNutrients } from "./gates.js";
 import {
@@ -61,7 +54,6 @@ interface IPassResult {
   offers: number;
   byReason: Partial<Record<OfferRejectionReasonEnum, number>>;
   candidates: ICandidateData[];
-  debug: IOfferSelectionDebug | null;
 }
 
 @injectable()
@@ -84,27 +76,16 @@ export class OfferSelectionTool implements IOfferSelectionTool {
   ): IPassResult {
     const byReason: Partial<Record<OfferRejectionReasonEnum, number>> = {};
     const candidates: ICandidateData[] = [];
-    const debug = createDebug();
     let offers = 0;
 
     for (const place of places) {
       for (const item of place.items) {
         offers += 1;
         const relevance = getRelevance(item, tokens);
-
-        if (debug !== null) {
-          countDebugRelevance(debug, relevance);
-        }
-
         const result = this.buildCandidate(place, item, strategy, relevance);
 
         if ("reason" in result) {
           byReason[result.reason] = (byReason[result.reason] ?? 0) + 1;
-
-          if (debug !== null) {
-            addRejectionToDebug(debug, place, item, result.reason, relevance);
-          }
-
           continue;
         }
 
@@ -112,7 +93,7 @@ export class OfferSelectionTool implements IOfferSelectionTool {
       }
     }
 
-    return { offers, byReason, candidates, debug };
+    return { offers, byReason, candidates };
   }
 
   private finish(
@@ -128,7 +109,6 @@ export class OfferSelectionTool implements IOfferSelectionTool {
         total: pass.offers - pass.candidates.length,
         byReason: pass.byReason,
       },
-      ...(pass.debug === null ? {} : { debug: pass.debug }),
     };
     const scored = scoreCandidates(pass.candidates, strategy);
     scored.sort((left, right) => compare(left, right, strategy));

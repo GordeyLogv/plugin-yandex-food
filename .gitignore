@@ -5,4 +5,6 @@ package-lock.json
 
 handoff
 
-docs/learning
+docs
+AGENTS.md
+.agents

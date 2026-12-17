@@ -5,3 +5,5 @@ export * from './pipelines/index.js';
 export * from './repositories/index.js';
 export * from './services/index.js';
 export * from './tools/index.js';
+export * from './mappers/index.js';
+export * from './search/index.js';

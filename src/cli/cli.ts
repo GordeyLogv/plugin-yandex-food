@@ -14,6 +14,6 @@ export class CLI {
   public async run(request: INormalizedCommand): Promise<void> {
     const result = await this.commandAgregator.execute(request);
 
-    process.stdout.write(result + "\n");
+    process.stdout.write(JSON.stringify(result) + "\n");
   }
 }
