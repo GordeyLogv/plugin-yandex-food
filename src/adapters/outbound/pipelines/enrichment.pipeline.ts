@@ -34,6 +34,10 @@ interface IPlaceEnrichment {
   nutritionByPublicId: Map<string, IYandexFoodMenuNutritionItem>;
 }
 
+function createSkipped(): IEnrichmentSkipped {
+  return { unavailable: 0, noItems: 0, budget: 0, failed: 0 };
+}
+
 @injectable()
 export class EnrichmentPipeline implements IEnrichmentPipeline {
   constructor(
@@ -57,10 +61,7 @@ export class EnrichmentPipeline implements IEnrichmentPipeline {
     places: IYandexFoodSearchPlace[],
   ): Promise<IEnrichmentResult> {
     if (places.length === 0) {
-      return {
-        places: [],
-        skipped: { unavailable: 0, noItems: 0, budget: 0, failed: 0 },
-      };
+      return { places: [], skipped: createSkipped() };
     }
 
     const { browser, page } = await this.browserAdapter.execute();
@@ -82,35 +83,38 @@ export class EnrichmentPipeline implements IEnrichmentPipeline {
         throw new Error("Обогащение не удалось ни для одного заведения");
       }
 
-      const skipped: IEnrichmentSkipped = {
-        unavailable: 0,
-        noItems: 0,
-        budget: 0,
-        failed: 0,
-      };
-      const merged = results.map((result, index) => {
-        if (result.status === "rejected") {
-          skipped.failed += 1;
-
-          return places[index];
-        }
-
-        if (result.value.skip !== null) {
-          const skipKey =
-            result.value.skip === "no-items"
-              ? "noItems"
-              : result.value.skip;
-
-          skipped[skipKey] += 1;
-        }
-
-        return this.mergePlace(places[index], result.value.enrichment);
-      });
-
-      return { places: merged, skipped };
+      return this.mergeResults(places, results);
     } finally {
       await this.browserCloseAdapter.execute(browser);
     }
+  }
+
+  private mergeResults(
+    places: IYandexFoodSearchPlace[],
+    results: PromiseSettledResult<{
+      enrichment: IPlaceEnrichment;
+      skip: TEnrichmentSkipReason | null;
+    }>[],
+  ): IEnrichmentResult {
+    const skipped = createSkipped();
+    const merged = results.map((result, index) => {
+      if (result.status === "rejected") {
+        skipped.failed += 1;
+
+        return places[index];
+      }
+
+      if (result.value.skip !== null) {
+        const skipKey =
+          result.value.skip === "no-items" ? "noItems" : result.value.skip;
+
+        skipped[skipKey] += 1;
+      }
+
+      return this.mergePlace(places[index], result.value.enrichment);
+    });
+
+    return { places: merged, skipped };
   }
 
   private async enrichPlace(
@@ -123,17 +127,35 @@ export class EnrichmentPipeline implements IEnrichmentPipeline {
     skip: TEnrichmentSkipReason | null;
   }> {
     if (Date.now() > deadline) {
-      return { enrichment: this.emptyEnrichment(), skip: "budget" };
+      return this.skipWith("budget");
     }
 
     if (place.items.length === 0) {
-      return { enrichment: this.emptyEnrichment(), skip: "no-items" };
+      return this.skipWith("no-items");
     }
 
     if (!place.available) {
-      return { enrichment: this.emptyEnrichment(), skip: "unavailable" };
+      return this.skipWith("unavailable");
     }
 
+    return {
+      enrichment: await this.fetchPlaceData(page, coordinates, place),
+      skip: null,
+    };
+  }
+
+  private skipWith(reason: TEnrichmentSkipReason): {
+    enrichment: IPlaceEnrichment;
+    skip: TEnrichmentSkipReason;
+  } {
+    return { enrichment: this.emptyEnrichment(), skip: reason };
+  }
+
+  private async fetchPlaceData(
+    page: Page,
+    coordinates: IYandexFoodCoordinates,
+    place: IYandexFoodSearchPlace,
+  ): Promise<IPlaceEnrichment> {
     const wantedPublicIds = new Set(
       place.items.flatMap((item) =>
         item.publicId === null ? [] : [item.publicId],
@@ -186,13 +208,10 @@ export class EnrichmentPipeline implements IEnrichmentPipeline {
     }
 
     return {
-      enrichment: {
-        deliveryInfo: card?.delivery ?? null,
-        rating: card?.rating ?? null,
-        ratingCount: card?.ratingCount ?? null,
-        nutritionByPublicId,
-      },
-      skip: null,
+      deliveryInfo: card?.delivery ?? null,
+      rating: card?.rating ?? null,
+      ratingCount: card?.ratingCount ?? null,
+      nutritionByPublicId,
     };
   }
 

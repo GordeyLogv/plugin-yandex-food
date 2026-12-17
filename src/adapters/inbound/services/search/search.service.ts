@@ -4,6 +4,7 @@ import type {
   IAuthService,
   IEnrichmentPipeline,
   INormalizedCommand,
+  IOfferSelectionStats,
   IOfferSelectionTool,
   ISearchPipeline,
   ISearchService,
@@ -45,14 +46,6 @@ export class SearchService implements ISearchService {
       normalizedRequest.strategy,
       normalizedRequest.message,
     );
-    const rejectionSummary = Object.entries(
-      selectionResult.stats.rejected.byReason,
-    )
-      .sort(([, left], [, right]) => (right ?? 0) - (left ?? 0))
-      .slice(0, 3)
-      .map(([reason, count]) => `${reason} (${count ?? 0})`)
-      .join(", ");
-
     return JSON.stringify({
       query: result.query,
       address: result.address,
@@ -62,12 +55,33 @@ export class SearchService implements ISearchService {
       enrichment: { skipped },
       ...(selectionResult.offers.length === 0
         ? {
-            message:
-              `По запросу «${normalizedRequest.message}» не найдено подходящего блюда. ` +
-              `Основные причины отказов: ${rejectionSummary}. ` +
-              `Плагин рассчитан на готовые блюда — попробуйте конкретное: бургер, пицца, шашлык, плов, суп.`,
+            message: this.buildNoOffersMessage(
+              normalizedRequest.message,
+              selectionResult.stats,
+            ),
           }
         : {}),
     });
+  }
+
+  private buildNoOffersMessage(
+    query: string,
+    stats: IOfferSelectionStats,
+  ): string {
+    const rejectionSummary = this.buildRejectionSummary(stats);
+
+    return (
+      `По запросу «${query}» не найдено подходящего блюда. ` +
+      `Основные причины отказов: ${rejectionSummary}. ` +
+      `Плагин рассчитан на готовые блюда — попробуйте конкретное: бургер, пицца, шашлык, плов, суп.`
+    );
+  }
+
+  private buildRejectionSummary(stats: IOfferSelectionStats): string {
+    return Object.entries(stats.rejected.byReason)
+      .sort(([, left], [, right]) => (right ?? 0) - (left ?? 0))
+      .slice(0, 3)
+      .map(([reason, count]) => `${reason} (${count ?? 0})`)
+      .join(", ");
   }
 }
