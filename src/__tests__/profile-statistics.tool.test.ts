@@ -378,3 +378,33 @@ test("ProfileStatisticsTool игнорирует строки с невалид�
   assert.equal(result.lastOrder, null);
   assert.deepEqual(result.series, { current: 0, best: 0 });
 });
+
+test("ProfileStatisticsTool возвращает пустую статистику для пустого ввода", () => {
+  const tool = new ProfileStatisticsTool();
+  const result = tool.execute([], NOW);
+
+  assert.deepEqual(
+    result.periods.map((period) => period.key),
+    ["24h", "72h", "7d", "30d"],
+  );
+  for (const period of result.periods) {
+    assert.equal(period.orderedCount, 0);
+    assert.equal(period.canceledCount, 0);
+    assert.equal(period.cancelRate, null);
+    assert.equal(period.totalSpent, 0);
+    assert.equal(period.currencySign, null);
+    assert.equal(period.calories, null);
+    assert.equal(period.proteins, null);
+    assert.equal(period.fats, null);
+    assert.equal(period.carbohydrates, null);
+    assert.equal(period.nutritionCounted, 0);
+    assert.equal(period.estimatedShare, null);
+    assert.deepEqual(period.favoriteStrategy, []);
+    assert.deepEqual(period.favoriteAddress, []);
+    assert.deepEqual(period.favoritePlace, []);
+    assert.deepEqual(period.favoriteItem, []);
+    assert.deepEqual(period.favoriteCategory, []);
+  }
+  assert.deepEqual(result.series, { current: 0, best: 0 });
+  assert.equal(result.lastOrder, null);
+});

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { CipherTool } from "../common/tools/cipher";
+import { CipherConfigurationError, CipherTool } from "../common/tools/cipher";
 
 function restoreSecret(previous: string | undefined): void {
   if (previous === undefined) {
@@ -45,10 +45,24 @@ test("CipherTool требует непустой ENCRYPTION_SECRET", async (t) =
   const tool = new CipherTool();
 
   delete process.env.ENCRYPTION_SECRET;
-  await assert.rejects(() => tool.encrypt("text"), /ENCRYPTION_SECRET/);
+  await assert.rejects(
+    () => tool.encrypt("text"),
+    (error: unknown) =>
+      error instanceof CipherConfigurationError &&
+      /ENCRYPTION_SECRET/.test(error.message),
+  );
+  await assert.rejects(
+    () => tool.decrypt(Buffer.alloc(44)),
+    (error: unknown) => error instanceof CipherConfigurationError,
+  );
 
   process.env.ENCRYPTION_SECRET = "";
-  await assert.rejects(() => tool.encrypt("text"), /ENCRYPTION_SECRET/);
+  await assert.rejects(
+    () => tool.encrypt("text"),
+    (error: unknown) =>
+      error instanceof CipherConfigurationError &&
+      /ENCRYPTION_SECRET/.test(error.message),
+  );
 });
 
 test("CipherTool отклоняет повреждённый короткий буфер", async (t) => {
@@ -60,7 +74,11 @@ test("CipherTool отклоняет повреждённый короткий б
 
   await assert.rejects(
     () => tool.decrypt(Buffer.alloc(43, 1)),
-    /Зашифрованные данные повреждены: недостаточная длина\./,
+    (error: unknown) =>
+      !(error instanceof CipherConfigurationError) &&
+      /Зашифрованные данные повреждены: недостаточная длина\./.test(
+        (error as Error).message,
+      ),
   );
 });
 

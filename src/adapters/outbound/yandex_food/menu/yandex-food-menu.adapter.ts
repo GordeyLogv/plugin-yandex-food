@@ -16,6 +16,7 @@ import { TOKENS } from "../../../../di/tokens.js";
 // Меню: один запрос на заведение, КБЖУ приходят только с заголовком x-device-id.
 // Маршрут и схема ответа: .agents/docs/network/search.md
 const MENU_URL = "https://eda.yandex.ru/api/v2/menu/retrieve";
+const REQUEST_TIMEOUT_MS = 60_000;
 const DEVICE_ID = createDeviceId();
 
 interface IMenuNutrientValue {
@@ -95,6 +96,7 @@ export class YandexFoodMenuAdapter implements IYandexFoodMenuAdapter {
           autoTranslate: "false",
         },
         headers: { "x-device-id": DEVICE_ID },
+        timeout: REQUEST_TIMEOUT_MS,
         failOnStatusCode: false,
       },
     );

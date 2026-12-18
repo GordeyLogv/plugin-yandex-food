@@ -1,1 +1,1 @@
-export { CipherTool } from "./cipher.tool.js";
+export { CipherConfigurationError, CipherTool } from "./cipher.tool.js";

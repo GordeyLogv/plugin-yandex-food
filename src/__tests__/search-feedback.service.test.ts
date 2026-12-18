@@ -68,9 +68,11 @@ test("SearchFeedbackService выбирает оффер и возвращает 
 });
 
 test("SearchFeedbackService пробрасывает ошибку выбора оффера", async () => {
+  let calls = 0;
   const selectError = new Error("select failed");
   const repository = createSearchResultRepository({
     selectOffer: async () => {
+      calls += 1;
       throw selectError;
     },
   });
@@ -87,4 +89,5 @@ test("SearchFeedbackService пробрасывает ошибку выбора �
     () => service.execute(normalizedRequest),
     (error: unknown) => error === selectError,
   );
+  assert.equal(calls, 1);
 });

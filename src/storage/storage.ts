@@ -35,7 +35,11 @@ export class Storage {
     try {
       await this.migrationTool.execute(database);
     } catch (error) {
-      database.close();
+      try {
+        database.close();
+      } catch {
+        // Ошибка закрытия не должна маскировать исходную ошибку миграции.
+      }
       throw error;
     }
 
@@ -51,11 +55,11 @@ export class Storage {
   }
 
   public close(): void {
-    if (this.database === null) {
-      return;
-    }
-
-    this.database.close();
+    const database = this.database;
     this.database = null;
+
+    if (database !== null) {
+      database.close();
+    }
   }
 }

@@ -387,3 +387,101 @@ test("SearchTopService пробрасывает ошибку обогащени�
   );
   assert.deepEqual(calls, ["auth", "search", "enrichment"]);
 });
+
+test("SearchTopService не вызывает последующие шаги и сохранение при ошибке любого этапа", async () => {
+  const stages = [
+    "auth",
+    "search",
+    "enrichment",
+    "selection",
+    "mapper",
+    "create",
+  ] as const;
+  const stepError = new Error("step failed");
+  const request: INormalizedSearchCommand = {
+    command: CommandEnum.Search,
+    state: SearchStateEnum.Top,
+    message: "пицца",
+    strategy: OfferSelectionStrategyEnum.BestValue,
+    address: "ул. Тверская, 1",
+  };
+  const state = authState();
+  const responseCoordinates = coordinates();
+  const searchResult: IYandexFoodSearchResult = {
+    query: "пицца",
+    address: "ул. Тверская, 1",
+    coordinates: responseCoordinates,
+    places: [],
+  };
+  const selection = selectionResult();
+  const mapped = compactResult();
+
+  for (const failAt of stages) {
+    const calls: string[] = [];
+    const fail = (stage: (typeof stages)[number]): void => {
+      calls.push(stage);
+      if (failAt === stage) {
+        throw stepError;
+      }
+    };
+
+    const authService: IAuthService = {
+      ensureAuthenticated: async () => {
+        fail("auth");
+        return state;
+      },
+    };
+    const searchPipeline: ISearchPipeline = {
+      execute: async () => {
+        fail("search");
+        return searchResult;
+      },
+    };
+    const enrichmentPipeline: IEnrichmentPipeline = {
+      execute: async () => {
+        fail("enrichment");
+        return {
+          places: [],
+          skipped: { unavailable: 0, noItems: 0, budget: 0, failed: 0 },
+        };
+      },
+    };
+    const offerSelectionTool: IOfferSelectionTool = {
+      execute: () => {
+        fail("selection");
+        return selection;
+      },
+    };
+    const mapper: ISearchCompactResultMapper = {
+      map: () => {
+        fail("mapper");
+        return mapped;
+      },
+    };
+    const repository = createSearchResultRepository({
+      create: async () => {
+        fail("create");
+        return 1;
+      },
+    });
+
+    const service = new SearchTopService(
+      authService,
+      searchPipeline,
+      enrichmentPipeline,
+      offerSelectionTool,
+      mapper,
+      repository,
+    );
+
+    await assert.rejects(
+      () => service.execute(request),
+      (error: unknown) => error === stepError,
+    );
+    assert.deepEqual(
+      calls,
+      stages.slice(0, stages.indexOf(failAt) + 1),
+      `этап ${failAt}`,
+    );
+  }
+});

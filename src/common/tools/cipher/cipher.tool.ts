@@ -11,6 +11,13 @@ const AUTH_TAG_LENGTH = 16;
 const KEY_LENGTH = 32;
 const SECRET_ENV = "ENCRYPTION_SECRET";
 
+export class CipherConfigurationError extends Error {
+  public constructor(message: string) {
+    super(message);
+    this.name = "CipherConfigurationError";
+  }
+}
+
 @injectable()
 export class CipherTool implements ICipherTool {
   public async encrypt(plaintext: string): Promise<Buffer> {
@@ -41,7 +48,7 @@ export class CipherTool implements ICipherTool {
   private getSecret(): string {
     const secret = process.env[SECRET_ENV];
     if (secret === undefined || secret.length === 0) {
-      throw new Error(
+      throw new CipherConfigurationError(
         `Переменная окружения ${SECRET_ENV} не задана: скопируйте .example.env в .env и укажите секрет шифрования.`,
       );
     }

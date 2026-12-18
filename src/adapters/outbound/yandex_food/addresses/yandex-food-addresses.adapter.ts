@@ -9,6 +9,7 @@ import type {
 // Адреса профиля: type.id === 1 — домашний адрес.
 // Маршрут и схема ответа: .agents/docs/network/auth.md
 const ADDRESSES_URL = "https://eda.yandex.ru/api/v3/user/addresses";
+const REQUEST_TIMEOUT_MS = 60_000;
 
 interface IUserAddressResponse {
   type: { id: number };
@@ -20,6 +21,7 @@ interface IUserAddressResponse {
 export class YandexFoodAddressesAdapter implements IYandexFoodAddressesAdapter {
   async execute(page: Page): Promise<IYandexFoodProfileAddress[]> {
     const response = await page.request.get(ADDRESSES_URL, {
+      timeout: REQUEST_TIMEOUT_MS,
       failOnStatusCode: false,
     });
     const status = response.status();

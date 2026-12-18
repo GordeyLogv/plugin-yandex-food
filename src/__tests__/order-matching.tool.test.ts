@@ -166,3 +166,45 @@ test("OrderMatchingTool сохраняет порядок кандидатов �
     ],
   );
 });
+
+test("OrderMatchingTool выбирает первый ordered, последний canceled и не матчит по имени при заданном slug", () => {
+  const tool = new OrderMatchingTool();
+
+  const multipleOrdered = tool.execute(
+    [candidate()],
+    [
+      order({ orderNumber: "ordered-1", statusText: "Доставлен" }),
+      order({ orderNumber: "ordered-2", statusText: "Получен" }),
+    ],
+  );
+  assert.equal(multipleOrdered[0]?.order.orderNumber, "ordered-1");
+
+  const multipleCanceled = tool.execute(
+    [candidate()],
+    [
+      order({ orderNumber: "canceled-1", statusText: "Отменён" }),
+      order({ orderNumber: "canceled-2", statusText: "Отменён" }),
+    ],
+  );
+  assert.equal(multipleCanceled[0]?.order.orderNumber, "canceled-2");
+  assert.equal(multipleCanceled[0]?.status, "canceled");
+
+  const bothStatuses = tool.execute(
+    [candidate()],
+    [order({ statusText: "Завершён и отменён" })],
+  );
+  assert.equal(bothStatuses[0]?.status, "ordered");
+
+  const otherSlug = tool.execute(
+    [candidate()],
+    [
+      order({
+        placeSlug: "other",
+        placeName: "Кафе",
+        statusText: "Доставлен",
+      }),
+    ],
+  );
+  assert.deepEqual(otherSlug, []);
+  assert.deepEqual(tool.execute([candidate()], []), []);
+});

@@ -585,7 +585,7 @@ test("SearchResultRepository.create откатывает все вставки �
   }
 });
 
-test("SearchResultRepository.updateStatus обновляет статус, время и in_cart_at", async (t) => {
+test("SearchResultRepository.updateStatus переводит только selected в in_cart", async (t) => {
   const { database, close } = await openRepositoryDatabase(t);
 
   try {
@@ -601,12 +601,19 @@ test("SearchResultRepository.updateStatus обновляет статус, вр�
       .prepare("UPDATE search_results SET updated_at = ? WHERE id = ?;")
       .run(oldTimestamp, searchId);
 
+    await assert.rejects(() => repository.updateStatus(searchId, 2, "in_cart"), {
+      message: `Оффер с позицией "2" в поиске "${searchId}" не найден: обновлять нечего.`,
+    });
     await assert.rejects(
-      () => repository.updateStatus(searchId, 2, "selected"),
+      () => repository.updateStatus(searchId, 1, "selected"),
       {
-        message: `Оффер с позицией "2" в поиске "${searchId}" не найден: обновлять нечего.`,
+        message:
+          "Недопустимый переход статуса оффера: updateStatus поддерживает только selected → in_cart.",
       },
     );
+    await assert.rejects(() => repository.updateStatus(searchId, 1, "in_cart"), {
+      message: `Недопустимый переход статуса оффера (поиск ${searchId}, позиция 1): offered → in_cart.`,
+    });
 
     const unchangedOffer = database
       .prepare(
@@ -620,6 +627,7 @@ test("SearchResultRepository.updateStatus обновляет статус, вр�
     assert.equal(unchangedOffer.status, "offered");
     assert.equal(unchangedSearch.updatedAt, oldTimestamp);
 
+    await repository.selectOffer(searchId, 1);
     await repository.updateStatus(searchId, 1, "in_cart");
 
     const firstUpdate = database
@@ -649,7 +657,17 @@ test("SearchResultRepository.updateStatus обновляет статус, вр�
       )
       .run(fixedInCartAt, searchId);
 
-    await repository.updateStatus(searchId, 1, "in_cart");
+    await assert.rejects(() => repository.updateStatus(searchId, 1, "in_cart"), {
+      message: `Недопустимый переход статуса оффера (поиск ${searchId}, позиция 1): in_cart → in_cart.`,
+    });
+    await assert.rejects(
+      () => repository.updateStatus(searchId, 1, "selected"),
+      {
+        message:
+          "Недопустимый переход статуса оффера: updateStatus поддерживает только selected → in_cart.",
+      },
+    );
+
     const repeated = database
       .prepare(
         `SELECT status, in_cart_at AS inCartAt FROM search_offers
@@ -658,16 +676,6 @@ test("SearchResultRepository.updateStatus обновляет статус, вр�
       .get(searchId) as { status: string; inCartAt: string | null };
     assert.equal(repeated.status, "in_cart");
     assert.equal(repeated.inCartAt, fixedInCartAt);
-
-    await repository.updateStatus(searchId, 1, "selected");
-    const changedStatus = database
-      .prepare(
-        `SELECT status, in_cart_at AS inCartAt FROM search_offers
-         WHERE search_id = ? AND position = 1;`,
-      )
-      .get(searchId) as { status: string; inCartAt: string | null };
-    assert.equal(changedStatus.status, "selected");
-    assert.equal(changedStatus.inCartAt, fixedInCartAt);
   } finally {
     close();
   }
@@ -763,6 +771,135 @@ test("SearchResultRepository.selectOffer переключает выбор и о
   }
 });
 
+test("SearchResultRepository запрещает переходы из in_cart, ordered и canceled", async (t) => {
+  const { database, close } = await openRepositoryDatabase(t);
+
+  try {
+    const repository = new SearchResultRepository(database);
+    const searchId = await repository.create(
+      SessionProvider.YandexFood,
+      compactResult({
+        offers: [
+          compactOffer({ item: { title: "Блюдо 1" } }),
+          compactOffer({ item: { title: "Блюдо 2" } }),
+          compactOffer({ item: { title: "Блюдо 3" } }),
+          compactOffer({ item: { title: "Блюдо 4" } }),
+        ],
+      }),
+      [
+        selectedOffer({ item: { title: "Блюдо 1" } }),
+        selectedOffer({ item: { title: "Блюдо 2" } }),
+        selectedOffer({ item: { title: "Блюдо 3" } }),
+        selectedOffer({ item: { title: "Блюдо 4" } }),
+      ],
+      { latitude: 55.75, longitude: 37.61 },
+    );
+
+    await repository.selectOffer(searchId, 1);
+    await repository.updateStatus(searchId, 1, "in_cart");
+
+    await assert.rejects(() => repository.selectOffer(searchId, 1), {
+      message: `Недопустимый переход статуса оффера (поиск ${searchId}, позиция 1): in_cart → selected.`,
+    });
+
+    await repository.selectOffer(searchId, 2);
+    await repository.updateStatus(searchId, 2, "in_cart");
+    await repository.saveOrderMatches([
+      {
+        searchId,
+        position: 2,
+        status: "ordered",
+        order: orderRecord({ orderNumber: "ORDER-2" }),
+      },
+    ]);
+
+    await assert.rejects(() => repository.selectOffer(searchId, 2), {
+      message: `Недопустимый переход статуса оффера (поиск ${searchId}, позиция 2): ordered → selected.`,
+    });
+
+    await repository.selectOffer(searchId, 3);
+    await repository.updateStatus(searchId, 3, "in_cart");
+    await repository.saveOrderMatches([
+      {
+        searchId,
+        position: 3,
+        status: "canceled",
+        order: orderRecord({ orderNumber: "ORDER-3" }),
+      },
+    ]);
+
+    await assert.rejects(() => repository.selectOffer(searchId, 3), {
+      message: `Недопустимый переход статуса оффера (поиск ${searchId}, позиция 3): canceled → selected.`,
+    });
+
+    await assert.rejects(
+      () =>
+        repository.saveOrderMatches([
+          {
+            searchId,
+            position: 4,
+            status: "ordered",
+            order: orderRecord({ orderNumber: "ORDER-4" }),
+          },
+        ]),
+      {
+        message: `Недопустимый переход статуса оффера (поиск ${searchId}, позиция 4): offered → ordered.`,
+      },
+    );
+
+    const rows = database
+      .prepare(
+        `SELECT position, status, selected_at AS selectedAt,
+                in_cart_at AS inCartAt, order_number AS orderNumber
+         FROM search_offers WHERE search_id = ? ORDER BY position;`,
+      )
+      .all(searchId)
+      .map((row) => ({ ...row }));
+    assert.deepEqual(rows, [
+      {
+        position: 1,
+        status: "in_cart",
+        selectedAt: rows[0].selectedAt,
+        inCartAt: rows[0].inCartAt,
+        orderNumber: null,
+      },
+      {
+        position: 2,
+        status: "ordered",
+        selectedAt: rows[1].selectedAt,
+        inCartAt: rows[1].inCartAt,
+        orderNumber: "ORDER-2",
+      },
+      {
+        position: 3,
+        status: "canceled",
+        selectedAt: rows[2].selectedAt,
+        inCartAt: rows[2].inCartAt,
+        orderNumber: "ORDER-3",
+      },
+      {
+        position: 4,
+        status: "offered",
+        selectedAt: null,
+        inCartAt: null,
+        orderNumber: null,
+      },
+    ]);
+    assert.equal(
+      (database.prepare("SELECT COUNT(*) AS count FROM orders;").get() as { count: number }).count,
+      2,
+    );
+
+    const inCart = await repository.getInCartOffers();
+    assert.deepEqual(
+      inCart.map((offer) => [offer.searchId, offer.position]),
+      [[searchId, 1]],
+    );
+  } finally {
+    close();
+  }
+});
+
 test("SearchResultRepository.getOfferForCart выбирает подходящий оффер и маппит поля", async (t) => {
   const { database, close } = await openRepositoryDatabase(t);
 
@@ -799,6 +936,7 @@ test("SearchResultRepository.getOfferForCart выбирает подходящи
     assert.equal(await repository.getOfferForCart(999), null);
     assert.equal(await repository.getOfferForCart(searchId), null);
 
+    await repository.selectOffer(searchId, 1);
     await repository.updateStatus(searchId, 1, "in_cart");
     await repository.selectOffer(searchId, 2);
 
@@ -895,8 +1033,11 @@ test("SearchResultRepository.getInCartOffers фильтрует, сортиру�
       coordinates,
     );
 
+    await repository.selectOffer(firstSearchId, 2);
     await repository.updateStatus(firstSearchId, 2, "in_cart");
+    await repository.selectOffer(firstSearchId, 1);
     await repository.updateStatus(firstSearchId, 1, "in_cart");
+    await repository.selectOffer(secondSearchId, 1);
     await repository.updateStatus(secondSearchId, 1, "in_cart");
 
     database
@@ -964,6 +1105,10 @@ test("SearchResultRepository.saveOrderMatches сохраняет заказы, �
     database
       .prepare("UPDATE search_results SET updated_at = ? WHERE id = ?;")
       .run(oldTimestamp, searchId);
+    await repository.selectOffer(searchId, 1);
+    await repository.updateStatus(searchId, 1, "in_cart");
+    await repository.selectOffer(searchId, 2);
+    await repository.updateStatus(searchId, 2, "in_cart");
 
     await repository.saveOrderMatches([
       {
@@ -1038,22 +1183,32 @@ test("SearchResultRepository.saveOrderMatches сохраняет заказы, �
       .prepare("UPDATE search_results SET updated_at = ? WHERE id = ?;")
       .run(oldTimestamp, searchId);
 
-    await repository.saveOrderMatches([
+    database
+      .prepare("UPDATE search_results SET updated_at = ? WHERE id = ?;")
+      .run(oldTimestamp, searchId);
+
+    await assert.rejects(
+      () =>
+        repository.saveOrderMatches([
+          {
+            searchId,
+            position: 1,
+            status: "canceled",
+            order: orderRecord({
+              orderNumber: "ORDER-1",
+              placedAt: "2026-02-02T00:00:00.000Z",
+              totalPrice: 1200,
+              currencySign: "EUR",
+              deliveryAddress: null,
+              placeSlug: null,
+              placeTitle: "Обновлённое название",
+            }),
+          },
+        ]),
       {
-        searchId,
-        position: 1,
-        status: "canceled",
-        order: orderRecord({
-          orderNumber: "ORDER-1",
-          placedAt: "2026-02-02T00:00:00.000Z",
-          totalPrice: 1200,
-          currencySign: "EUR",
-          deliveryAddress: null,
-          placeSlug: null,
-          placeTitle: "Обновлённое название",
-        }),
+        message: `Недопустимый переход статуса оффера (поиск ${searchId}, позиция 1): ordered → canceled.`,
       },
-    ]);
+    );
 
     const updatedOrders = database
       .prepare(
@@ -1068,12 +1223,12 @@ test("SearchResultRepository.saveOrderMatches сохраняет заказы, �
     assert.deepEqual(updatedOrders, [
       {
         orderNumber: "ORDER-1",
-        placedAt: "2026-02-02T00:00:00.000Z",
-        totalPrice: 1200,
-        currencySign: "EUR",
-        deliveryAddress: null,
-        placeSlug: null,
-        placeTitle: "Обновлённое название",
+        placedAt: "2026-01-02T00:00:00.000Z",
+        totalPrice: 1000,
+        currencySign: "₽",
+        deliveryAddress: "Новый адрес",
+        placeSlug: "new-slug",
+        placeTitle: "Новое название",
       },
     ]);
     const updatedOffer = database
@@ -1082,12 +1237,12 @@ test("SearchResultRepository.saveOrderMatches сохраняет заказы, �
          WHERE search_id = ? AND position = 1;`,
       )
       .get(searchId) as { status: string; orderNumber: string | null };
-    assert.equal(updatedOffer.status, "canceled");
+    assert.equal(updatedOffer.status, "ordered");
     assert.equal(updatedOffer.orderNumber, "ORDER-1");
     const secondSearchUpdate = database
       .prepare("SELECT updated_at AS updatedAt FROM search_results WHERE id = ?;")
       .get(searchId) as { updatedAt: string };
-    assert.notEqual(secondSearchUpdate.updatedAt, oldTimestamp);
+    assert.equal(secondSearchUpdate.updatedAt, oldTimestamp);
   } finally {
     close();
   }
@@ -1127,6 +1282,8 @@ test("SearchResultRepository.saveOrderMatches откатывает заказ и
       { latitude: 55.75, longitude: 37.61 },
     );
     const oldTimestamp = "2000-01-01T00:00:00.000Z";
+    await repository.selectOffer(searchId, 1);
+    await repository.updateStatus(searchId, 1, "in_cart");
     database
       .prepare("UPDATE search_results SET updated_at = ? WHERE id = ?;")
       .run(oldTimestamp, searchId);
@@ -1175,7 +1332,7 @@ test("SearchResultRepository.saveOrderMatches откатывает заказ и
       .prepare("SELECT updated_at AS updatedAt FROM search_results WHERE id = ?;")
       .get(searchId) as { updatedAt: string };
     assert.equal(ordersCount.count, 0);
-    assert.equal(offer.status, "offered");
+    assert.equal(offer.status, "in_cart");
     assert.equal(offer.orderNumber, null);
     assert.equal(offer.updatedAt, oldTimestamp);
     assert.equal(search.updatedAt, oldTimestamp);
@@ -1283,6 +1440,13 @@ test("SearchResultRepository.getProfileStatisticsData возвращает то�
       placeSlug: null,
       placeTitle: "Заказ 2",
     });
+
+    await repository.selectOffer(firstSearchId, 1);
+    await repository.updateStatus(firstSearchId, 1, "in_cart");
+    await repository.selectOffer(firstSearchId, 2);
+    await repository.updateStatus(firstSearchId, 2, "in_cart");
+    await repository.selectOffer(secondSearchId, 1);
+    await repository.updateStatus(secondSearchId, 1, "in_cart");
 
     await repository.saveOrderMatches([
       {

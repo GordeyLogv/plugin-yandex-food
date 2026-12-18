@@ -427,3 +427,97 @@ test("ProfileService пробрасывает ошибку сохранения 
     "saveOrderMatches",
   ]);
 });
+
+test("ProfileService пробрасывает ошибки авторизации и загрузки заказов без сохранения и статистики", async () => {
+  const candidates = [candidate()];
+  const orders = [order()];
+  const state = authState();
+  const authError = new Error("auth failed");
+  const ordersError = new Error("orders failed");
+
+  const authFailureCalls: string[] = [];
+  const authFailureRepository = createSearchResultRepository({
+    getInCartOffers: async () => {
+      authFailureCalls.push("getInCartOffers");
+      return candidates;
+    },
+  });
+  const authFailureService = new ProfileService(
+    {
+      ensureAuthenticated: async () => {
+        authFailureCalls.push("auth");
+        throw authError;
+      },
+    },
+    authFailureRepository,
+    {
+      execute: async () => {
+        authFailureCalls.push("orders");
+        return orders;
+      },
+    },
+    {
+      execute: () => {
+        authFailureCalls.push("matching");
+        return [];
+      },
+    },
+    {
+      execute: () => {
+        authFailureCalls.push("statistics");
+        return profileResult();
+      },
+    },
+  );
+
+  await assert.rejects(
+    () => authFailureService.execute(),
+    (error: unknown) => error === authError,
+  );
+  assert.deepEqual(authFailureCalls, ["getInCartOffers", "auth"]);
+
+  const ordersFailureCalls: string[] = [];
+  const ordersFailureRepository = createSearchResultRepository({
+    getInCartOffers: async () => {
+      ordersFailureCalls.push("getInCartOffers");
+      return candidates;
+    },
+  });
+  const ordersFailureService = new ProfileService(
+    {
+      ensureAuthenticated: async () => {
+        ordersFailureCalls.push("auth");
+        return state;
+      },
+    },
+    ordersFailureRepository,
+    {
+      execute: async () => {
+        ordersFailureCalls.push("orders");
+        throw ordersError;
+      },
+    },
+    {
+      execute: () => {
+        ordersFailureCalls.push("matching");
+        return [];
+      },
+    },
+    {
+      execute: () => {
+        ordersFailureCalls.push("statistics");
+        return profileResult();
+      },
+    },
+  );
+
+  await assert.rejects(
+    () => ordersFailureService.execute(),
+    (error: unknown) => error === ordersError,
+  );
+  assert.deepEqual(ordersFailureCalls, [
+    "getInCartOffers",
+    "auth",
+    "orders",
+  ]);
+});

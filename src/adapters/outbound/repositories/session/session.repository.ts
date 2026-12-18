@@ -29,10 +29,10 @@ export class SessionRepository implements ISessionRepository {
     const now = new Date().toISOString();
     this.database
       .prepare(
-        `INSERT INTO auth_sessions (provider, state_encrypted, created_at, updated_at, status)
-         VALUES (?, ?, ?, ?, 'unknown');`,
+        `INSERT INTO auth_sessions (provider, state_encrypted, created_at, updated_at, last_checked_at, status)
+         VALUES (?, ?, ?, ?, ?, 'active');`,
       )
-      .run(provider, stateEncrypted, now, now);
+      .run(provider, stateEncrypted, now, now, now);
   }
 
   public async update(provider: SessionProvider, stateEncrypted: Buffer): Promise<void> {
@@ -40,10 +40,10 @@ export class SessionRepository implements ISessionRepository {
     const result = this.database
       .prepare(
         `UPDATE auth_sessions
-         SET state_encrypted = ?, updated_at = ?
+         SET state_encrypted = ?, updated_at = ?, last_checked_at = ?, status = 'active'
          WHERE provider = ?;`,
       )
-      .run(stateEncrypted, now, provider);
+      .run(stateEncrypted, now, now, provider);
     if (Number(result.changes) === 0) {
       throw new Error(`Сессия для провайдера "${provider}" не найдена: обновлять нечего.`);
     }

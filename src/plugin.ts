@@ -22,10 +22,20 @@ export class Plugin {
 
     await this.storage.initialize(dataDir);
 
+    let cliError: unknown;
     try {
       await this.cli.run(request);
+    } catch (error) {
+      cliError = error;
+      throw error;
     } finally {
-      this.storage.close();
+      try {
+        this.storage.close();
+      } catch (error) {
+        if (cliError === undefined) {
+          throw error;
+        }
+      }
     }
   }
 }

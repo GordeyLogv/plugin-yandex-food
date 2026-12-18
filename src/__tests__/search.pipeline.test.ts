@@ -296,6 +296,35 @@ test("SearchPipeline закрывает браузер и пробрасывае
   assert.deepEqual(harness.closedBrowsers, [harness.browser]);
 });
 
+test("SearchPipeline закрывает браузер и пробрасывает ошибку получения домашнего адреса", async () => {
+  const harness = createPipelineBrowserHarness();
+  const error = new Error("addresses failed");
+
+  const pipeline = new SearchPipeline(
+    harness.browserAdapter(),
+    harness.cookiesAdapter(),
+    addressesAdapter(async () => {
+      harness.calls.push("addresses");
+      throw error;
+    }),
+    normalizationAdapter(async () => unexpected("normalize")),
+    searchAdapter(async () => unexpected("search")),
+    harness.closeAdapter(),
+  );
+
+  await assert.rejects(
+    () => pipeline.execute(harness.cookies, "кофе"),
+    (received: unknown) => received === error,
+  );
+  assert.deepEqual(harness.calls, [
+    "browser",
+    "cookies",
+    "addresses",
+    "close",
+  ]);
+  assert.deepEqual(harness.closedBrowsers, [harness.browser]);
+});
+
 test("SearchPipeline закрывает браузер и пробрасывает ошибку установки кук", async () => {
   const harness = createPipelineBrowserHarness();
   const error = new Error("cookies failed");

@@ -14,6 +14,7 @@ import type {
 } from "../common/interfaces";
 
 import { SessionProvider, SessionValidationStatus } from "../common/enums";
+import { CipherConfigurationError } from "../common/tools/cipher";
 
 function unexpected(method: string): never {
   throw new Error(`unexpected ${method}`);
@@ -42,6 +43,7 @@ function createSessionRepository(handlers: {
   create?: ISessionRepository["create"];
   update?: ISessionRepository["update"];
   markChecked?: ISessionRepository["markChecked"];
+  delete?: ISessionRepository["delete"];
 }): ISessionRepository {
   return {
     get: handlers.get,
@@ -49,7 +51,7 @@ function createSessionRepository(handlers: {
     update: handlers.update ?? (async () => unexpected("update")),
     markChecked:
       handlers.markChecked ?? (async () => unexpected("markChecked")),
-    delete: async () => unexpected("delete"),
+    delete: handlers.delete ?? (async () => unexpected("delete")),
   };
 }
 
@@ -177,58 +179,164 @@ test("AuthService возвращает активную сохранённую �
   assert.deepEqual(calls, ["get", "decrypt", "validate", "markChecked"]);
 });
 
-test("AuthService перепроверяет неактивную сессию, входит заново и обновляет запись", async () => {
-  for (const status of [
-    SessionValidationStatus.Expired,
-    SessionValidationStatus.Unknown,
-  ]) {
+test("AuthService перепроверяет истёкшую сессию, входит заново и обновляет запись", async () => {
+  const calls: string[] = [];
+  const savedState = authState("https://saved.example");
+  const freshState = authState("https://fresh.example");
+  const record = sessionRecord(Buffer.from("encrypted-saved"));
+  const encrypted = Buffer.from("encrypted-fresh");
+  let encryptedPlaintext: string | null = null;
+  let checkedStatus: SessionStatus | null = null;
+  let updatedWith: Buffer | null = null;
+
+  const cipherTool = createCipherTool({
+    encrypt: async (plaintext) => {
+      calls.push("encrypt");
+      encryptedPlaintext = plaintext;
+      return encrypted;
+    },
+    decrypt: async (encryptedValue) => {
+      calls.push("decrypt");
+      assert.equal(encryptedValue, record.stateEncrypted);
+      return JSON.stringify(savedState);
+    },
+  });
+
+  const sessionRepository = createSessionRepository({
+    get: async (provider) => {
+      assert.equal(provider, SessionProvider.YandexFood);
+      calls.push("get");
+      return record;
+    },
+    markChecked: async (provider, checked) => {
+      assert.equal(provider, SessionProvider.YandexFood);
+      calls.push("markChecked");
+      checkedStatus = checked;
+    },
+    update: async (provider, stateEncrypted) => {
+      assert.equal(provider, SessionProvider.YandexFood);
+      calls.push("update");
+      updatedWith = stateEncrypted;
+    },
+  });
+
+  const validationPipeline: ISessionValidationPipeline = {
+    execute: async (cookies) => {
+      calls.push("validate");
+      assert.deepEqual(cookies, savedState.cookies);
+      return SessionValidationStatus.Expired;
+    },
+  };
+
+  const authPipeline: IAuthPipeline = {
+    execute: async () => {
+      calls.push("auth");
+      return freshState;
+    },
+  };
+
+  const service = new AuthService(
+    cipherTool,
+    sessionRepository,
+    authPipeline,
+    validationPipeline,
+  );
+
+  const result = await service.ensureAuthenticated(SessionProvider.YandexFood);
+
+  assert.equal(result, freshState);
+  assert.equal(checkedStatus, SessionValidationStatus.Expired);
+  assert.equal(encryptedPlaintext, JSON.stringify(freshState));
+  assert.equal(updatedWith, encrypted);
+  assert.deepEqual(calls, [
+    "get",
+    "decrypt",
+    "validate",
+    "markChecked",
+    "auth",
+    "encrypt",
+    "get",
+    "update",
+  ]);
+});
+
+test("AuthService при Unknown не меняет БД и не запускает вход", async () => {
+  const calls: string[] = [];
+  const savedState = authState("https://saved.example");
+  const record = sessionRecord(Buffer.from("encrypted-saved"));
+
+  const cipherTool = createCipherTool({
+    decrypt: async () => {
+      calls.push("decrypt");
+      return JSON.stringify(savedState);
+    },
+  });
+
+  const sessionRepository = createSessionRepository({
+    get: async () => {
+      calls.push("get");
+      return record;
+    },
+  });
+
+  const validationPipeline: ISessionValidationPipeline = {
+    execute: async () => {
+      calls.push("validate");
+      return SessionValidationStatus.Unknown;
+    },
+  };
+
+  const service = new AuthService(
+    cipherTool,
+    sessionRepository,
+    unusedAuthPipeline(),
+    validationPipeline,
+  );
+
+  await assert.rejects(
+    () => service.ensureAuthenticated(SessionProvider.YandexFood),
+    /Не удалось проверить сессию/,
+  );
+  assert.deepEqual(calls, ["get", "decrypt", "validate"]);
+});
+
+test("AuthService удаляет повреждённую сессию и входит заново", async () => {
+  for (const failure of ["decrypt", "json"] as const) {
     const calls: string[] = [];
-    const savedState = authState("https://saved.example");
-    const freshState = authState("https://fresh.example");
     const record = sessionRecord(Buffer.from("encrypted-saved"));
-    const encrypted = Buffer.from(`encrypted-${status}`);
-    let encryptedPlaintext: string | null = null;
-    let checkedStatus: SessionStatus | null = null;
-    let updatedWith: Buffer | null = null;
+    let recordExists = true;
+    const freshState = authState("https://fresh.example");
+    const encrypted = Buffer.from("encrypted-fresh");
 
     const cipherTool = createCipherTool({
-      encrypt: async (plaintext) => {
-        calls.push("encrypt");
-        encryptedPlaintext = plaintext;
-        return encrypted;
-      },
-      decrypt: async (encryptedValue) => {
+      decrypt: async () => {
         calls.push("decrypt");
-        assert.equal(encryptedValue, record.stateEncrypted);
-        return JSON.stringify(savedState);
+        if (failure === "decrypt") {
+          throw new Error("decrypt failed");
+        }
+        return "{not-json";
+      },
+      encrypt: async () => {
+        calls.push("encrypt");
+        return encrypted;
       },
     });
 
     const sessionRepository = createSessionRepository({
-      get: async (provider) => {
-        assert.equal(provider, SessionProvider.YandexFood);
+      get: async () => {
         calls.push("get");
-        return record;
+        return recordExists ? record : null;
       },
-      markChecked: async (provider, checked) => {
-        assert.equal(provider, SessionProvider.YandexFood);
-        calls.push("markChecked");
-        checkedStatus = checked;
+      delete: async () => {
+        calls.push("delete");
+        recordExists = false;
       },
-      update: async (provider, stateEncrypted) => {
+      create: async (provider, stateEncrypted) => {
         assert.equal(provider, SessionProvider.YandexFood);
-        calls.push("update");
-        updatedWith = stateEncrypted;
+        calls.push("create");
+        assert.equal(stateEncrypted, encrypted);
       },
     });
-
-    const validationPipeline: ISessionValidationPipeline = {
-      execute: async (cookies) => {
-        calls.push("validate");
-        assert.deepEqual(cookies, savedState.cookies);
-        return status;
-      },
-    };
 
     const authPipeline: IAuthPipeline = {
       execute: async () => {
@@ -241,7 +349,7 @@ test("AuthService перепроверяет неактивную сессию, 
       cipherTool,
       sessionRepository,
       authPipeline,
-      validationPipeline,
+      unusedValidationPipeline(),
     );
 
     const result = await service.ensureAuthenticated(
@@ -249,31 +357,27 @@ test("AuthService перепроверяет неактивную сессию, 
     );
 
     assert.equal(result, freshState);
-    assert.equal(checkedStatus, status);
-    assert.equal(encryptedPlaintext, JSON.stringify(freshState));
-    assert.equal(updatedWith, encrypted);
     assert.deepEqual(calls, [
       "get",
       "decrypt",
-      "validate",
-      "markChecked",
+      "delete",
       "auth",
       "encrypt",
       "get",
-      "update",
+      "create",
     ]);
   }
 });
 
-test("AuthService пробрасывает ошибку расшифровки сессии без входа", async () => {
+test("AuthService пробрасывает ошибку конфигурации шифрования без удаления сессии", async () => {
   const calls: string[] = [];
-  const decryptError = new Error("decrypt failed");
+  const configError = new CipherConfigurationError("ENCRYPTION_SECRET не задан");
   const record = sessionRecord(Buffer.from("encrypted-saved"));
 
   const cipherTool = createCipherTool({
     decrypt: async () => {
       calls.push("decrypt");
-      throw decryptError;
+      throw configError;
     },
   });
 
@@ -293,39 +397,78 @@ test("AuthService пробрасывает ошибку расшифровки �
 
   await assert.rejects(
     () => service.ensureAuthenticated(SessionProvider.YandexFood),
-    (error: unknown) => error === decryptError,
+    (error: unknown) => error === configError,
   );
   assert.deepEqual(calls, ["get", "decrypt"]);
 });
 
-test("AuthService пробрасывает ошибку разбора повреждённой сессии без входа", async () => {
-  const calls: string[] = [];
-  const record = sessionRecord(Buffer.from("corrupted"));
+test("AuthService пробрасывает ошибки валидации и входа без скрытых записей", async () => {
+  const record = sessionRecord(Buffer.from("encrypted-saved"));
+  const savedState = authState("https://saved.example");
 
-  const cipherTool = createCipherTool({
-    decrypt: async () => {
-      calls.push("decrypt");
-      return "{not-json";
+  const validationError = new Error("validation failed");
+  const validationService = new AuthService(
+    createCipherTool({
+      decrypt: async () => JSON.stringify(savedState),
+    }),
+    createSessionRepository({
+      get: async () => record,
+    }),
+    unusedAuthPipeline(),
+    {
+      execute: async () => {
+        throw validationError;
+      },
     },
-  });
+  );
 
-  const sessionRepository = createSessionRepository({
-    get: async () => {
-      calls.push("get");
-      return record;
+  await assert.rejects(
+    () => validationService.ensureAuthenticated(SessionProvider.YandexFood),
+    (error: unknown) => error === validationError,
+  );
+
+  const authError = new Error("auth failed");
+  const authService = new AuthService(
+    createCipherTool({}),
+    createSessionRepository({
+      get: async () => null,
+    }),
+    {
+      execute: async () => {
+        throw authError;
+      },
     },
-  });
+    unusedValidationPipeline(),
+  );
+
+  await assert.rejects(
+    () => authService.ensureAuthenticated(SessionProvider.YandexFood),
+    (error: unknown) => error === authError,
+  );
+});
+
+test("AuthService пробрасывает ошибку сохранения после входа", async () => {
+  const saveError = new Error("create failed");
+  const freshState = authState("https://fresh.example");
 
   const service = new AuthService(
-    cipherTool,
-    sessionRepository,
-    unusedAuthPipeline(),
+    createCipherTool({
+      encrypt: async () => Buffer.from("encrypted"),
+    }),
+    createSessionRepository({
+      get: async () => null,
+      create: async () => {
+        throw saveError;
+      },
+    }),
+    {
+      execute: async () => freshState,
+    },
     unusedValidationPipeline(),
   );
 
   await assert.rejects(
     () => service.ensureAuthenticated(SessionProvider.YandexFood),
-    (error: unknown) => error instanceof SyntaxError,
+    (error: unknown) => error === saveError,
   );
-  assert.deepEqual(calls, ["get", "decrypt"]);
 });

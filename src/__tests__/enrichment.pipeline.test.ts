@@ -869,6 +869,69 @@ test("EnrichmentPipeline закрывает браузер и пробрасыв
   assert.deepEqual(harness.closedBrowsers, [harness.browser]);
 });
 
+test("EnrichmentPipeline применяет карточку при пустом меню и сохраняет исходные позиции", async () => {
+  const harness = createPipelineBrowserHarness();
+  const card = placeCard();
+  const originalNutrition = nutrition();
+  const place = searchPlace({
+    brandSlug: "brand",
+    slug: "place",
+    items: [
+      searchItem({
+        publicId: "public-1",
+        menuItemId: 5,
+        weightGrams: 100,
+        categoryNames: ["Исходная"],
+        nutrition: originalNutrition,
+      }),
+    ],
+  });
+  const queue = createQueueTool(harness.calls);
+
+  const pipeline = new EnrichmentPipeline(
+    harness.browserAdapter(),
+    harness.cookiesAdapter(),
+    menuAdapter(async (page, slug) => {
+      harness.calls.push("menu");
+      assert.equal(page, harness.authorizedPage);
+      assert.equal(slug, "place");
+      return [];
+    }),
+    placeCardAdapter(async (page, slug) => {
+      harness.calls.push("card");
+      assert.equal(page, harness.authorizedPage);
+      assert.equal(slug, "brand");
+      return card;
+    }),
+    queue.tool,
+    harness.closeAdapter(),
+  );
+
+  const result = await pipeline.execute(harness.cookies, coordinates(), [
+    place,
+  ]);
+
+  assert.deepEqual(result.skipped, {
+    unavailable: 0,
+    noItems: 0,
+    budget: 0,
+    failed: 0,
+  });
+  assert.equal(result.places[0].deliveryInfo, card.delivery);
+  assert.equal(result.places[0].rating, 4.8);
+  assert.equal(result.places[0].ratingCount, 120);
+  assert.deepEqual(result.places[0].items, place.items);
+  assert.deepEqual(harness.calls, [
+    "browser",
+    "cookies",
+    "queue",
+    "card",
+    "menu",
+    "close",
+  ]);
+  assert.deepEqual(harness.closedBrowsers, [harness.browser]);
+});
+
 test("EnrichmentPipeline не закрывает браузер, если он не был создан", async () => {
   const harness = createPipelineBrowserHarness();
   const error = new Error("browser failed");

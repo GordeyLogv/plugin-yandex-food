@@ -300,6 +300,44 @@ test("SearchCartService отклоняет отсутствующий или н�
   }
 });
 
+test("SearchCartService пробрасывает ошибку авторизации без вызова корзины и обновления статуса", async () => {
+  const calls: string[] = [];
+  const authError = new Error("auth failed");
+
+  const repository = createSearchResultRepository({
+    getOfferForCart: async () => {
+      calls.push("getOfferForCart");
+      return offer();
+    },
+  });
+
+  const authService: IAuthService = {
+    ensureAuthenticated: async () => {
+      calls.push("auth");
+      throw authError;
+    },
+  };
+
+  const cartPipeline: ICartPipeline = {
+    execute: async () => {
+      calls.push("cart");
+      return cartResult();
+    },
+  };
+
+  const service = new SearchCartService(
+    repository,
+    authService,
+    cartPipeline,
+  );
+
+  await assert.rejects(
+    () => service.execute(cartRequest()),
+    (error: unknown) => error === authError,
+  );
+  assert.deepEqual(calls, ["getOfferForCart", "auth"]);
+});
+
 test("SearchCartService пробрасывает ошибку корзины и не обновляет статус", async () => {
   const calls: string[] = [];
   const cartError = new Error("cart failed");

@@ -21,10 +21,11 @@ test("SessionRepository.create и get сохраняют сессию, а delete
     assert.ok(created);
     assert.equal(created.provider, provider);
     assert.deepEqual(created.stateEncrypted, state);
-    assert.equal(created.status, "unknown");
-    assert.equal(created.lastCheckedAt, null);
+    assert.equal(created.status, "active");
+    assert.equal(created.lastCheckedAt, created.createdAt);
     assert.equal(created.createdAt, created.updatedAt);
     assert.ok(!Number.isNaN(Date.parse(created.createdAt)));
+    assert.ok(!Number.isNaN(Date.parse(created.lastCheckedAt ?? "")));
 
     await assert.rejects(() => repository.create(provider, Buffer.from("replacement")));
     assert.deepEqual(await repository.get(provider), created);
@@ -38,7 +39,7 @@ test("SessionRepository.create и get сохраняют сессию, а delete
   }
 });
 
-test("SessionRepository.update меняет состояние и updatedAt, сохраняя остальные поля", async (t) => {
+test("SessionRepository.update меняет состояние, обновляет updatedAt и возвращает active", async (t) => {
   const { database, close } = await openRepositoryDatabase(t);
 
   try {
@@ -62,7 +63,7 @@ test("SessionRepository.update меняет состояние и updatedAt, с�
          SET created_at = ?, updated_at = ?, last_checked_at = ?, status = ?
          WHERE provider = ?;`,
       )
-      .run(oldTimestamp, oldTimestamp, checkedAt, "active", provider);
+      .run(oldTimestamp, oldTimestamp, checkedAt, "expired", provider);
 
     const state = Buffer.from("new");
     await repository.update(provider, state);
@@ -71,8 +72,10 @@ test("SessionRepository.update меняет состояние и updatedAt, с�
     assert.ok(updated);
     assert.deepEqual(updated.stateEncrypted, state);
     assert.equal(updated.createdAt, oldTimestamp);
-    assert.equal(updated.lastCheckedAt, checkedAt);
     assert.equal(updated.status, "active");
+    assert.notEqual(updated.lastCheckedAt, checkedAt);
+    assert.ok(updated.lastCheckedAt !== null);
+    assert.ok(!Number.isNaN(Date.parse(updated.lastCheckedAt)));
     assert.notEqual(updated.updatedAt, oldTimestamp);
     assert.ok(!Number.isNaN(Date.parse(updated.updatedAt)));
   } finally {

@@ -279,25 +279,48 @@ export class SearchResultRepository implements ISearchResultRepository {
     position: number,
     status: SearchOfferStatus,
   ): Promise<void> {
+    if (status !== "in_cart") {
+      throw new Error(
+        "Недопустимый переход статуса оффера: updateStatus поддерживает только selected → in_cart.",
+      );
+    }
+
     const now = new Date().toISOString();
 
     this.database.exec("BEGIN IMMEDIATE");
     try {
+      const current = this.database
+        .prepare(
+          `SELECT status FROM search_offers
+           WHERE search_id = ? AND position = ?;`,
+        )
+        .get(searchId, position) as { status: SearchOfferStatus } | undefined;
+
+      if (current === undefined) {
+        throw new Error(
+          `Оффер с позицией "${position}" в поиске "${searchId}" не найден: обновлять нечего.`,
+        );
+      }
+
+      if (current.status !== "selected") {
+        throw new Error(
+          `Недопустимый переход статуса оффера (поиск ${searchId}, позиция ${position}): ${current.status} → in_cart.`,
+        );
+      }
+
       const changed = this.database
         .prepare(
           `UPDATE search_offers
-           SET status = ?,
+           SET status = 'in_cart',
                updated_at = ?,
-               in_cart_at = CASE
-                 WHEN ? = 'in_cart' THEN COALESCE(in_cart_at, ?)
-                 ELSE in_cart_at
-               END
-           WHERE search_id = ? AND position = ?;`,
+               in_cart_at = COALESCE(in_cart_at, ?),
+               order_number = NULL
+           WHERE search_id = ? AND position = ? AND status = 'selected';`,
         )
-        .run(status, now, status, now, searchId, position);
+        .run(now, now, searchId, position);
       if (Number(changed.changes) === 0) {
         throw new Error(
-          `Оффер с позицией "${position}" в поиске "${searchId}" не найден: обновлять нечего.`,
+          `Недопустимый переход статуса оффера (поиск ${searchId}, позиция ${position}): selected → in_cart.`,
         );
       }
 
@@ -321,10 +344,33 @@ export class SearchResultRepository implements ISearchResultRepository {
 
     this.database.exec("BEGIN IMMEDIATE");
     try {
+      const current = this.database
+        .prepare(
+          `SELECT status FROM search_offers
+           WHERE search_id = ? AND position = ?;`,
+        )
+        .get(searchId, position) as { status: SearchOfferStatus } | undefined;
+
+      if (current === undefined) {
+        throw new Error(
+          `Оффер с позицией "${position}" в поиске "${searchId}" не найден: обновлять нечего.`,
+        );
+      }
+
+      if (current.status !== "offered" && current.status !== "selected") {
+        throw new Error(
+          `Недопустимый переход статуса оффера (поиск ${searchId}, позиция ${position}): ${current.status} → selected.`,
+        );
+      }
+
       this.database
         .prepare(
           `UPDATE search_offers
-           SET status = 'offered', selected_at = NULL, updated_at = ?
+           SET status = 'offered',
+               selected_at = NULL,
+               in_cart_at = NULL,
+               order_number = NULL,
+               updated_at = ?
            WHERE search_id = ? AND status = 'selected' AND position <> ?;`,
         )
         .run(now, searchId, position);
@@ -332,13 +378,17 @@ export class SearchResultRepository implements ISearchResultRepository {
       const changed = this.database
         .prepare(
           `UPDATE search_offers
-           SET status = 'selected', selected_at = ?, updated_at = ?
-           WHERE search_id = ? AND position = ?;`,
+           SET status = 'selected',
+               selected_at = ?,
+               in_cart_at = NULL,
+               order_number = NULL,
+               updated_at = ?
+           WHERE search_id = ? AND position = ? AND status IN ('offered', 'selected');`,
         )
         .run(now, now, searchId, position);
       if (Number(changed.changes) === 0) {
         throw new Error(
-          `Оффер с позицией "${position}" в поиске "${searchId}" не найден: обновлять нечего.`,
+          `Недопустимый переход статуса оффера (поиск ${searchId}, позиция ${position}): ${current.status} → selected.`,
         );
       }
 
@@ -368,6 +418,30 @@ export class SearchResultRepository implements ISearchResultRepository {
 
     this.database.exec("BEGIN IMMEDIATE");
     try {
+      const selectStatus = this.database.prepare(
+        `SELECT status FROM search_offers
+         WHERE search_id = ? AND position = ?;`,
+      );
+
+      for (const match of matches) {
+        const current = selectStatus.get(
+          match.searchId,
+          match.position,
+        ) as { status: SearchOfferStatus } | undefined;
+
+        if (current === undefined) {
+          throw new Error(
+            `Оффер с позицией "${match.position}" в поиске "${match.searchId}" не найден: обновлять нечего.`,
+          );
+        }
+
+        if (current.status !== "in_cart") {
+          throw new Error(
+            `Недопустимый переход статуса оффера (поиск ${match.searchId}, позиция ${match.position}): ${current.status} → ${match.status}.`,
+          );
+        }
+      }
+
       const uniqueOrders = new Map<string, IOrderMatchRecord["order"]>();
 
       for (const match of matches) {
@@ -402,7 +476,7 @@ export class SearchResultRepository implements ISearchResultRepository {
       const updateOffer = this.database.prepare(
         `UPDATE search_offers
          SET status = ?, order_number = ?, updated_at = ?
-         WHERE search_id = ? AND position = ?;`,
+         WHERE search_id = ? AND position = ? AND status = 'in_cart';`,
       );
 
       for (const match of matches) {
@@ -416,7 +490,7 @@ export class SearchResultRepository implements ISearchResultRepository {
 
         if (Number(changed.changes) === 0) {
           throw new Error(
-            `Оффер с позицией "${match.position}" в поиске "${match.searchId}" не найден: обновлять нечего.`,
+            `Недопустимый переход статуса оффера (поиск ${match.searchId}, позиция ${match.position}): in_cart → ${match.status}.`,
           );
         }
       }

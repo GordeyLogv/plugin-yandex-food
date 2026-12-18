@@ -36,12 +36,16 @@ export class SearchCommand implements ICommand {
     }
 
     switch (normalizedRequest.state) {
+      case SearchStateEnum.Top:
+        return this.searchTopService.execute(normalizedRequest);
       case SearchStateEnum.Feedback:
         return this.searchFeedbackService.execute(normalizedRequest);
       case SearchStateEnum.Cart:
         return this.searchCartService.execute(normalizedRequest);
       default:
-        return this.searchTopService.execute(normalizedRequest);
+        throw new Error(
+          `Unknown search state: ${String((normalizedRequest as { state?: unknown }).state)}`,
+        );
     }
   }
 }

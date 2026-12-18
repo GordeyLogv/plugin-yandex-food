@@ -9,6 +9,7 @@ import type {
 // Геокодирование текста адреса: position = [longitude, latitude].
 // Маршрут и схема ответа: .agents/docs/network/geocoding.md
 const SUGGEST_URL = "https://eda.yandex.ru/eats/v1/persuggest/v1/suggest";
+const REQUEST_TIMEOUT_MS = 60_000;
 
 interface ISuggestResult {
   type: string;
@@ -33,6 +34,7 @@ export class YandexFoodAddressNormalizationAdapter implements IYandexFoodAddress
         part: address,
         state: { current_mode: "eats" },
       },
+      timeout: REQUEST_TIMEOUT_MS,
       failOnStatusCode: false,
     });
     const status = response.status();

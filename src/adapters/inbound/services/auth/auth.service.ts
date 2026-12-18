@@ -13,6 +13,7 @@ import {
   SessionProvider,
   SessionValidationStatus,
 } from "../../../../common/enums";
+import { CipherConfigurationError } from "../../../../common/tools/cipher";
 
 import { TOKENS } from "../../../../di/tokens.js";
 
@@ -37,6 +38,13 @@ export class AuthService implements IAuthService {
       const status = await this.sessionValidationPipeline.execute(
         state.cookies,
       );
+
+      if (status === SessionValidationStatus.Unknown) {
+        throw new Error(
+          "Не удалось проверить сессию Яндекс Еды: сервис недоступен. Повторите попытку позже.",
+        );
+      }
+
       await this.sessionRepository.markChecked(provider, status);
 
       if (status === SessionValidationStatus.Active) {
@@ -71,10 +79,21 @@ export class AuthService implements IAuthService {
     provider: SessionProvider,
   ): Promise<IYandexFoodAuthState | null> {
     const record = await this.sessionRepository.get(provider);
-    return record === null
-      ? null
-      : (JSON.parse(
-          await this.cipherTool.decrypt(record.stateEncrypted),
-        ) as IYandexFoodAuthState);
+    if (record === null) {
+      return null;
+    }
+
+    try {
+      return JSON.parse(
+        await this.cipherTool.decrypt(record.stateEncrypted),
+      ) as IYandexFoodAuthState;
+    } catch (error) {
+      if (error instanceof CipherConfigurationError) {
+        throw error;
+      }
+
+      await this.sessionRepository.delete(provider);
+      return null;
+    }
   }
 }

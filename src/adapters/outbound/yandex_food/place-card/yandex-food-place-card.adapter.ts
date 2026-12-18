@@ -16,6 +16,7 @@ import { TOKENS } from "../../../../di/tokens.js";
 // Карточка заведения: тариф доставки, порог бесплатной доставки, промо и рейтинг.
 // Маршрут и схема ответа: .agents/docs/network/search.md, delivery.md
 const PLACE_URL = "https://eda.yandex.ru/eats/v1/eats-catalog/v2/brand/place";
+const REQUEST_TIMEOUT_MS = 60_000;
 
 interface IPlaceCardThresholdResponse {
   orderPrice?: { min?: number; max?: number | null };
@@ -97,6 +98,7 @@ export class YandexFoodPlaceCardAdapter implements IYandexFoodPlaceCardAdapter {
         latitude: coordinates.latitude,
         longitude: coordinates.longitude,
       },
+      timeout: REQUEST_TIMEOUT_MS,
       failOnStatusCode: false,
     });
     const status = response.status();
